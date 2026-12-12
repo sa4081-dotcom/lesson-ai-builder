@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  ExternalLink,
   ImagePlus,
   Loader2,
   Sparkles,
@@ -10,6 +11,7 @@ import {
   Upload,
 } from 'lucide-react';
 import type {UploadedImage} from '../types/lesson';
+import {AI_STUDIO_KEY_URL, MISSING_KEY_MESSAGE} from '../utils/geminiClient';
 import {processImageFiles} from '../utils/imageProcessor';
 
 interface ImageUploaderProps {
@@ -275,12 +277,25 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
           {analyzeError && (
             <div
               role="alert"
-              className="mt-4 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900"
+              className="mt-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-slate-900"
             >
-              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-700" />
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
               <div>
-                <p className="font-bold">لم يكتمل تحليل الدرس:</p>
+                <p className="font-bold">
+                  {analyzeError === MISSING_KEY_MESSAGE ? 'مطلوب مفتاح Gemini API:' : 'لم يكتمل تحليل الدرس:'}
+                </p>
                 <p className="mt-0.5">{analyzeError}</p>
+                {analyzeError === MISSING_KEY_MESSAGE && (
+                  <a
+                    href={AI_STUDIO_KEY_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-teal-800 underline underline-offset-4 hover:text-teal-900"
+                  >
+                    طريقة استخراج المفتاح مجاناً من Google AI Studio
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                )}
               </div>
             </div>
           )}

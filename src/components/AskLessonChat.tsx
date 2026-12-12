@@ -2,12 +2,14 @@ import React, {useState} from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  ExternalLink,
   Loader2,
   MessageSquareText,
   PlusSquare,
   Send,
 } from 'lucide-react';
 import type {ChatMessage, UploadedImage} from '../types/lesson';
+import {AI_STUDIO_KEY_URL, MISSING_KEY_MESSAGE} from '../utils/geminiClient';
 
 interface AskLessonChatProps {
   images: UploadedImage[];
@@ -146,10 +148,25 @@ export const AskLessonChat: React.FC<AskLessonChatProps> = ({
       {askError && (
         <div
           role="alert"
-          className="mt-3 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900"
+          className="mt-3 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-slate-900"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
-          <span>{askError}</span>
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+          <div>
+            <span>{askError}</span>
+            {askError === MISSING_KEY_MESSAGE && (
+              <div>
+                <a
+                  href={AI_STUDIO_KEY_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-teal-800 underline underline-offset-4 hover:text-teal-900"
+                >
+                  طريقة استخراج المفتاح مجاناً من Google AI Studio
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

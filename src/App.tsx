@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {Download, RotateCcw} from 'lucide-react';
 import {AskLessonChat} from './components/AskLessonChat';
+import {GeminiKeyBar} from './components/GeminiKeyBar';
 import {ImageUploader} from './components/ImageUploader';
 import {LessonDetailsForm} from './components/LessonDetailsForm';
 import {PWAInstallButton} from './components/PWAInstallButton';
@@ -8,98 +9,22 @@ import {SlideDeckEditor} from './components/SlideDeckEditor';
 import {
   INITIAL_LESSON_STATE,
   INITIAL_WARMUP_PLAN,
-  type ActivityItem,
-  type AssessmentQuestion,
   type ChatMessage,
-  type GradeOption,
   type LessonState,
-  type PageAnalysis,
   type SlideData,
-  type StrategyOption,
-  type SubjectOption,
   type UploadedImage,
   type WarmupPlan,
 } from './types/lesson';
 import {exportSlidesToPptx} from './utils/exportPptx';
+import {
+  analyzeLessonWithBrowserGemini,
+  askLessonWithBrowserGemini,
+  loadSavedGeminiKey,
+  MISSING_KEY_MESSAGE,
+  saveGeminiKey,
+} from './utils/geminiClient';
 import {generatePresentationSlides} from './utils/slideGenerator';
 import {loadLessonState, saveLessonState} from './utils/storage';
-
-interface AnalyzeApiResponse {
-  lessonTitle: string;
-  subject: SubjectOption;
-  grade: GradeOption;
-  learningObjectives: string[];
-  recommendedStrategies: Array<{name: StrategyOption; reason: string}>;
-  simplifiedExplanation: string;
-  keyPoints: string[];
-  pageAnalyses: PageAnalysis[];
-  activities: ActivityItem[];
-  hookQuestion: string;
-  warmup: WarmupPlan;
-  assessmentQuestions: AssessmentQuestion[];
-  closingSummary: string;
-}
-
-function getApiUrl(endpoint: string): string {
-  const base = import.meta.env.BASE_URL || '/';
-  if (base === './' || base === '.' || base === '/') {
-    return endpoint;
-  }
-  const cleanBase = base.endsWith('/') ? base.slice(0, -1) : base;
-  return `${cleanBase}${endpoint}`;
-}
-
-async function safeParseApiResponse<T>(
-  response: Response,
-  actionName = 'التحليل',
-): Promise<{data: T | null; error: string | null}> {
-  const contentType = (response.headers.get('content-type') || '').toLowerCase();
-  let text = '';
-  try {
-    text = await response.text();
-  } catch {
-    return {data: null, error: 'تعذر قراءة الرد من الخادم.'};
-  }
-
-  const trimmed = text.trim();
-  if (!trimmed) {
-    return {
-      data: null,
-      error: response.ok ? null : `لم يستجب الخادم بأي محتوى (${response.status})`,
-    };
-  }
-
-  // Detect HTML responses (such as 404/405/500 pages from GitHub Pages, Vercel, or static hosts)
-  if (trimmed.startsWith('<') || (!contentType.includes('application/json') && trimmed.includes('<!DOCTYPE'))) {
-    if (response.status === 404 || response.status === 405) {
-      return {
-        data: null,
-        error:
-          'خدمة الذكاء الاصطناعي الخلفية غير متوفرة على الاستضافة الثابتة (GitHub Pages). يمكنك رفع الصور وإدخال البيانات وتصميم العرض وتصديره بصيغة PPTX مباشرة، أو تشغيل التطبيق عبر Vercel / AI Studio لتفعيل التحليل التلقائي.',
-      };
-    }
-    return {
-      data: null,
-      error: `استجاب الخادم بصفحة غير متوقعة (${response.status}). حاول مرة أخرى.`,
-    };
-  }
-
-  try {
-    const json = JSON.parse(trimmed) as T & {error?: string};
-    if (!response.ok) {
-      return {
-        data: null,
-        error: json?.error || `فشل ${actionName} (${response.status}). أعد المحاولة.`,
-      };
-    }
-    return {data: json, error: null};
-  } catch {
-    return {
-      data: null,
-      error: `تعذر قراءة بيانات ${actionName} من الخادم. تأكد من وضوح الصور وأعد المحاولة.`,
-    };
-  }
-}
 
 export default function App() {
   const [lesson, setLesson] = useState<LessonState>(INITIAL_LESSON_STATE);
@@ -119,11 +44,22 @@ export default function App() {
     text: string;
   } | null>(null);
 
+  const [geminiKey, setGeminiKey] = useState<string>(() => loadSavedGeminiKey());
   const [confirmReset, setConfirmReset] = useState(false);
 
+  const keyInputRef = useRef<HTMLInputElement | null>(null);
   const detailsRef = useRef<HTMLDivElement | null>(null);
   const slidesRef = useRef<HTMLDivElement | null>(null);
   const chatRef = useRef<HTMLDivElement | null>(null);
+
+  const handleSaveGeminiKey = (nextKey: string) => {
+    const saved = saveGeminiKey(nextKey);
+    setGeminiKey(saved);
+    if (saved) {
+      setAnalyzeError((prev) => (prev === MISSING_KEY_MESSAGE ? null : prev));
+      setAskError((prev) => (prev === MISSING_KEY_MESSAGE ? null : prev));
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -169,29 +105,19 @@ export default function App() {
       return;
     }
 
+    const activeKey = geminiKey.trim();
+    if (!activeKey) {
+      setAnalyzeError(MISSING_KEY_MESSAGE);
+      keyInputRef.current?.focus();
+      keyInputRef.current?.scrollIntoView({behavior: 'smooth', block: 'center'});
+      return;
+    }
+
     setIsAnalyzing(true);
     setAnalyzeError(null);
 
     try {
-      const response = await fetch(getApiUrl('/api/analyze-lesson'), {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          images: lesson.images.map((img) => ({
-            mimeType: img.mimeType,
-            data: img.dataUrl,
-          })),
-        }),
-      });
-
-      const parsedRes = await safeParseApiResponse<AnalyzeApiResponse>(
-        response,
-        'تحليل الدرس',
-      );
-      if (parsedRes.error || !parsedRes.data) {
-        throw new Error(parsedRes.error || 'تعذر تحليل الدرس. حاول مرة أخرى.');
-      }
-      const payload = parsedRes.data;
+      const payload = await analyzeLessonWithBrowserGemini(activeKey, lesson.images);
 
       const nextObjectives = [...(payload.learningObjectives || [])];
       while (nextObjectives.length < 3) nextObjectives.push('');
@@ -233,7 +159,7 @@ export default function App() {
       const rawMsg =
         err instanceof Error
           ? err.message
-          : 'حدث خطأ أثناء الاتصال بخدمة الذكاء الاصطناعي. حاول مرة أخرى.';
+          : 'حدث خطأ أثناء الاتصال بخدمة Gemini. حاول مرة أخرى.';
       const msg =
         rawMsg.toLowerCase().includes('not match') || rawMsg.toLowerCase().includes('syntaxerror')
           ? 'تعذر قراءة الرد من خدمة التحليل. يرجى إعادة المحاولة والتأكد من وضوح الصور.'
@@ -354,6 +280,14 @@ export default function App() {
       return;
     }
 
+    const activeKey = geminiKey.trim();
+    if (!activeKey) {
+      setAskError(MISSING_KEY_MESSAGE);
+      keyInputRef.current?.focus();
+      keyInputRef.current?.scrollIntoView({behavior: 'smooth', block: 'center'});
+      return;
+    }
+
     setAskError(null);
     setIsAsking(true);
 
@@ -375,32 +309,15 @@ export default function App() {
     }));
 
     try {
-      const response = await fetch(getApiUrl('/api/ask-lesson'), {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          question,
-          lessonTitle: lesson.lessonTitle,
-          subject: lesson.subject,
-          grade: lesson.grade,
-          history: historySnapshot,
-          images: lesson.images.map((img) => ({
-            mimeType: img.mimeType,
-            data: img.dataUrl,
-          })),
-        }),
+      const payload = await askLessonWithBrowserGemini({
+        apiKey: activeKey,
+        question,
+        lessonTitle: lesson.lessonTitle,
+        subject: lesson.subject,
+        grade: lesson.grade,
+        history: historySnapshot,
+        images: lesson.images,
       });
-
-      const parsedRes = await safeParseApiResponse<{
-        answer?: string;
-        slideTitle?: string;
-        slidePoints?: string[];
-      }>(response, 'السؤال');
-
-      if (parsedRes.error || !parsedRes.data) {
-        throw new Error(parsedRes.error || 'تعذر الحصول على إجابة. أعد المحاولة.');
-      }
-      const payload = parsedRes.data;
 
       const assistantMsg: ChatMessage = {
         id: `ai_${Date.now()}`,
@@ -606,6 +523,13 @@ export default function App() {
             )}
           </div>
         </div>
+
+        {/* Gemini API Key Bar (Saved Locally on Device Only) */}
+        <GeminiKeyBar
+          savedKey={geminiKey}
+          onSaveKey={handleSaveGeminiKey}
+          inputRef={keyInputRef}
+        />
 
         {/* 1. Image Upload & AI Analysis */}
         <div id="upload-section">
