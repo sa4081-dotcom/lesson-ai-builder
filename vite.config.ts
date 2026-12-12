@@ -7,7 +7,7 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
-    base: '/lesson-ai-builder/',
+    base: './',
     plugins: [
       react(),
       tailwindcss(),
@@ -15,7 +15,7 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', '.nojekyll'],
         manifest: {
-          id: '/lesson-ai-builder/',
+          id: '/',
           name: 'مصمم الدروس - من صور إلى بوربوينت',
           short_name: 'مصمم الدروس',
           description: 'حول صور صفحات الدرس إلى عرض بوربوينت تعليمي متكامل بالذكاء الاصطناعي.',
@@ -24,8 +24,8 @@ export default defineConfig(() => {
           display: 'standalone',
           dir: 'rtl',
           lang: 'ar',
-          start_url: '/lesson-ai-builder/',
-          scope: '/lesson-ai-builder/',
+          start_url: '/',
+          scope: '/',
           icons: [
             {
               src: 'pwa-192x192.png',

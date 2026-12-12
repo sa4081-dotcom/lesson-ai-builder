@@ -40,6 +40,9 @@ interface AnalyzeApiResponse {
 
 function getApiUrl(endpoint: string): string {
   const base = import.meta.env.BASE_URL || '/';
+  if (base === './' || base === '.' || base === '/') {
+    return endpoint;
+  }
   const cleanBase = base.endsWith('/') ? base.slice(0, -1) : base;
   return `${cleanBase}${endpoint}`;
 }

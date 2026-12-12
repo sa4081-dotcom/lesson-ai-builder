@@ -479,11 +479,6 @@ ${question}
     }
   });
 
-  // Redirect root to /lesson-ai-builder/
-  app.get('/', (_req: Request, res: Response) => {
-    res.redirect('/lesson-ai-builder/');
-  });
-
   if (process.env.NODE_ENV !== 'production') {
     const {createServer: createViteServer} = await import('vite');
     const vite = await createViteServer({
