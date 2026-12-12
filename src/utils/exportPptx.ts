@@ -32,7 +32,7 @@ function addTopBar(
     w: 4.4,
     h: 0.36,
     fontFace: 'Cairo',
-    fontSize: 11,
+    fontSize: 12,
     bold: true,
     color: colors.primaryText,
     align: 'right',
@@ -46,7 +46,7 @@ function addTopBar(
     w: 2.5,
     h: 0.36,
     fontFace: 'Tajawal',
-    fontSize: 11,
+    fontSize: 12,
     bold: true,
     color: colors.primaryText,
     align: 'left',
@@ -88,122 +88,85 @@ export async function exportSlidesToPptx(
         .join('  ·  ');
 
       slide.addShape(pptx.ShapeType.roundRect, {
-        x: 5.3,
-        y: 1.05,
-        w: 4.1,
-        h: 0.46,
-        rectRadius: 0.08,
+        x: 2.6,
+        y: 1.25,
+        w: 4.8,
+        h: 0.52,
+        rectRadius: 0.1,
         fill: {color: colors.accentSoft},
         line: {color: colors.accentSoft, pt: 0},
       });
 
-      slide.addText(metaText || 'عرض تعليمي', {
-        x: 5.4,
-        y: 1.07,
-        w: 3.9,
-        h: 0.42,
+      slide.addText(metaText || 'عرض الدرس', {
+        x: 2.7,
+        y: 1.27,
+        w: 4.6,
+        h: 0.48,
         fontFace: 'Tajawal',
-        fontSize: 13,
+        fontSize: 15,
         bold: true,
         color: colors.textMain,
-        align: 'right',
+        align: 'center',
         valign: 'middle',
         rtlMode: true,
       });
 
-      slide.addText(s.title || 'درس تعليمي', {
+      slide.addText(s.title || 'درس اليوم', {
         x: 0.6,
-        y: 1.75,
+        y: 2.05,
         w: 8.8,
-        h: 1.3,
+        h: 2.4,
         fontFace: 'Cairo',
-        fontSize: 32,
+        fontSize: 42,
         bold: true,
         color: colors.textMain,
-        align: 'right',
-        valign: 'middle',
-        rtlMode: true,
-      });
-
-      slide.addShape(pptx.ShapeType.roundRect, {
-        x: 0.6,
-        y: 3.25,
-        w: 8.8,
-        h: 1.65,
-        rectRadius: 0.1,
-        fill: {color: colors.cardBg},
-        line: {color: colors.cardBorder, pt: 1.2},
-      });
-
-      slide.addText(s.subtitle || '', {
-        x: 0.85,
-        y: 3.4,
-        w: 8.3,
-        h: 1.35,
-        fontFace: 'Tajawal',
-        fontSize: 16,
-        color: colors.textMuted,
-        align: 'right',
+        align: 'center',
         valign: 'middle',
         rtlMode: true,
       });
     } else if (s.kind === 'objectives') {
-      slide.addText(s.title, {
+      slide.addText(s.title || 'أهداف الدرس', {
         x: 0.6,
-        y: 0.7,
+        y: 0.72,
         w: 8.8,
-        h: 0.6,
+        h: 0.65,
         fontFace: 'Cairo',
-        fontSize: 24,
+        fontSize: 28,
         bold: true,
         color: colors.primary,
         align: 'right',
         rtlMode: true,
       });
 
-      if (s.subtitle) {
-        slide.addText(s.subtitle, {
-          x: 0.6,
-          y: 1.3,
-          w: 8.8,
-          h: 0.35,
-          fontFace: 'Tajawal',
-          fontSize: 14,
-          color: colors.textMuted,
-          align: 'right',
-          rtlMode: true,
-        });
-      }
-
-      s.bullets.slice(0, 4).forEach((obj, bIdx) => {
-        const cardY = 1.85 + bIdx * 0.9;
+      s.bullets.slice(0, 3).forEach((obj, bIdx) => {
+        const cardY = 1.62 + bIdx * 1.18;
         slide.addShape(pptx.ShapeType.roundRect, {
           x: 0.6,
           y: cardY,
           w: 8.8,
-          h: 0.76,
-          rectRadius: 0.08,
+          h: 0.98,
+          rectRadius: 0.1,
           fill: {color: colors.cardBg},
-          line: {color: colors.cardBorder, pt: 1},
+          line: {color: colors.cardBorder, pt: 1.4},
         });
 
         slide.addShape(pptx.ShapeType.roundRect, {
-          x: 8.68,
-          y: cardY + 0.13,
-          w: 0.52,
-          h: 0.5,
-          rectRadius: 0.06,
+          x: 8.58,
+          y: cardY + 0.19,
+          w: 0.6,
+          h: 0.6,
+          rectRadius: 0.08,
           fill: {color: colors.primary},
           line: {color: colors.primary, pt: 0},
         });
 
         slide.addText(`${bIdx + 1}`, {
-          x: 8.68,
-          y: cardY + 0.13,
-          w: 0.52,
-          h: 0.5,
+          x: 8.58,
+          y: cardY + 0.19,
+          w: 0.6,
+          h: 0.6,
           fontFace: 'Cairo',
-          fontSize: 15,
+          fontSize: 18,
           bold: true,
           color: colors.primaryText,
           align: 'center',
@@ -212,11 +175,11 @@ export async function exportSlidesToPptx(
 
         slide.addText(obj, {
           x: 0.8,
-          y: cardY + 0.08,
-          w: 7.7,
-          h: 0.6,
+          y: cardY + 0.1,
+          w: 7.6,
+          h: 0.78,
           fontFace: 'Tajawal',
-          fontSize: 15,
+          fontSize: 19,
           bold: true,
           color: colors.textMain,
           align: 'right',
@@ -224,70 +187,25 @@ export async function exportSlidesToPptx(
           rtlMode: true,
         });
       });
-    } else if (s.kind === 'strategies') {
-      slide.addText(s.title, {
-        x: 0.6,
-        y: 0.7,
-        w: 8.8,
-        h: 0.6,
-        fontFace: 'Cairo',
-        fontSize: 24,
-        bold: true,
-        color: colors.primary,
-        align: 'right',
-        rtlMode: true,
-      });
-
-      if (s.subtitle) {
-        slide.addText(s.subtitle, {
-          x: 0.6,
-          y: 1.3,
-          w: 8.8,
-          h: 0.35,
-          fontFace: 'Tajawal',
-          fontSize: 14,
-          color: colors.textMuted,
-          align: 'right',
-          rtlMode: true,
-        });
-      }
-
-      const items = (s.strategies ?? []).slice(0, 3);
-      const count = Math.max(items.length, 1);
-      const gap = 0.25;
-      const totalW = 8.8;
-      const cardW = (totalW - gap * (count - 1)) / count;
-
-      items.forEach((st, stIdx) => {
-        // Place cards from right to left
-        const cardX = 0.6 + (count - 1 - stIdx) * (cardW + gap);
+    } else if (s.kind === 'question') {
+      const hasStrategy = Boolean(s.strategyTag && s.strategyTag.trim());
+      if (hasStrategy) {
         slide.addShape(pptx.ShapeType.roundRect, {
-          x: cardX,
-          y: 1.85,
-          w: cardW,
-          h: 3.1,
-          rectRadius: 0.1,
-          fill: {color: colors.cardBg},
-          line: {color: colors.cardBorder, pt: 1.2},
-        });
-
-        slide.addShape(pptx.ShapeType.roundRect, {
-          x: cardX + cardW - 1.55,
-          y: 2.05,
-          w: 1.35,
-          h: 0.36,
-          rectRadius: 0.06,
+          x: 5.15,
+          y: 0.72,
+          w: 2.5,
+          h: 0.48,
+          rectRadius: 0.08,
           fill: {color: colors.accentSoft},
           line: {color: colors.accentSoft, pt: 0},
         });
-
-        slide.addText(`استراتيجية ${stIdx + 1}`, {
-          x: cardX + cardW - 1.55,
-          y: 2.05,
-          w: 1.35,
-          h: 0.36,
-          fontFace: 'Tajawal',
-          fontSize: 11,
+        slide.addText(s.questionBadge || 'سؤال', {
+          x: 5.15,
+          y: 0.72,
+          w: 2.5,
+          h: 0.48,
+          fontFace: 'Cairo',
+          fontSize: 15,
           bold: true,
           color: colors.textMain,
           align: 'center',
@@ -295,48 +213,182 @@ export async function exportSlidesToPptx(
           rtlMode: true,
         });
 
-        slide.addText(st.name, {
-          x: cardX + 0.2,
-          y: 2.55,
-          w: cardW - 0.4,
-          h: 0.55,
+        slide.addShape(pptx.ShapeType.roundRect, {
+          x: 2.35,
+          y: 0.72,
+          w: 2.5,
+          h: 0.48,
+          rectRadius: 0.08,
+          fill: {color: colors.primary},
+          line: {color: colors.primary, pt: 0},
+        });
+        slide.addText(s.strategyTag || '', {
+          x: 2.35,
+          y: 0.72,
+          w: 2.5,
+          h: 0.48,
           fontFace: 'Cairo',
-          fontSize: 17,
+          fontSize: 15,
           bold: true,
-          color: colors.primary,
-          align: 'right',
+          color: colors.primaryText,
+          align: 'center',
+          valign: 'middle',
           rtlMode: true,
         });
+      } else {
+        slide.addShape(pptx.ShapeType.roundRect, {
+          x: 3.3,
+          y: 0.72,
+          w: 3.4,
+          h: 0.48,
+          rectRadius: 0.08,
+          fill: {color: colors.accentSoft},
+          line: {color: colors.accentSoft, pt: 0},
+        });
+        slide.addText(s.questionBadge || 'سؤال', {
+          x: 3.3,
+          y: 0.72,
+          w: 3.4,
+          h: 0.48,
+          fontFace: 'Cairo',
+          fontSize: 15,
+          bold: true,
+          color: colors.textMain,
+          align: 'center',
+          valign: 'middle',
+          rtlMode: true,
+        });
+      }
 
-        slide.addText(st.reason, {
-          x: cardX + 0.2,
-          y: 3.15,
-          w: cardW - 0.4,
-          h: 1.6,
-          fontFace: 'Tajawal',
-          fontSize: 13,
-          color: colors.textMuted,
-          align: 'right',
-          valign: 'top',
-          rtlMode: true,
-        });
+      // Main big centered question card
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: 0.6,
+        y: 1.4,
+        w: 8.8,
+        h: 3.05,
+        rectRadius: 0.14,
+        fill: {color: colors.cardBg},
+        line: {color: colors.accent, pt: 2.2},
       });
-    } else if (s.kind === 'warmup') {
-      const w = s.warmup ?? {
-        preAssessmentQuestion: '',
-        preAssessmentSkillMeasured: '',
-        preAssessmentCorrectAnswer: '',
-        preAssessmentRemediation: '',
-        hookQuestion: s.body || '',
-        hookPresentationMethod: '',
-        introduction: '',
-      };
 
-      slide.addText(s.title || 'التهيئة', {
-        x: 5.5,
-        y: 0.56,
-        w: 3.9,
-        h: 0.45,
+      slide.addText(s.title, {
+        x: 0.9,
+        y: 1.55,
+        w: 8.2,
+        h: 2.75,
+        fontFace: 'Cairo',
+        fontSize: 30,
+        bold: true,
+        color: colors.textMain,
+        align: 'center',
+        valign: 'middle',
+        rtlMode: true,
+      });
+
+      // Action button at bottom linking directly to the Answer slide
+      if (idx + 1 < totalSlides) {
+        slide.addShape(pptx.ShapeType.roundRect, {
+          x: 3.4,
+          y: 4.68,
+          w: 3.2,
+          h: 0.58,
+          rectRadius: 0.12,
+          fill: {color: colors.accent},
+          line: {color: colors.accent, pt: 0},
+          hyperlink: {slide: idx + 2, tooltip: 'أظهر الإجابة'},
+        });
+
+        slide.addText('أظهر الإجابة', {
+          x: 3.4,
+          y: 4.68,
+          w: 3.2,
+          h: 0.58,
+          fontFace: 'Cairo',
+          fontSize: 16,
+          bold: true,
+          color: 'FFFFFF',
+          align: 'center',
+          valign: 'middle',
+          rtlMode: true,
+          hyperlink: {slide: idx + 2, tooltip: 'أظهر الإجابة'},
+        });
+      }
+    } else if (s.kind === 'answer') {
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: 3.1,
+        y: 0.72,
+        w: 3.8,
+        h: 0.48,
+        rectRadius: 0.08,
+        fill: {color: 'DCFCE7'},
+        line: {color: '16A34A', pt: 1},
+      });
+
+      slide.addText(s.questionBadge || 'الإجابة الصحيحة', {
+        x: 3.1,
+        y: 0.72,
+        w: 3.8,
+        h: 0.48,
+        fontFace: 'Cairo',
+        fontSize: 15,
+        bold: true,
+        color: '14532D',
+        align: 'center',
+        valign: 'middle',
+        rtlMode: true,
+      });
+
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: 0.6,
+        y: 1.4,
+        w: 8.8,
+        h: 3.75,
+        rectRadius: 0.14,
+        fill: {color: colors.cardBg},
+        line: {color: '16A34A', pt: 2.2},
+      });
+
+      slide.addShape(pptx.ShapeType.ellipse, {
+        x: 4.55,
+        y: 1.62,
+        w: 0.9,
+        h: 0.9,
+        fill: {color: 'DCFCE7'},
+        line: {color: '16A34A', pt: 1.5},
+      });
+
+      slide.addText('✓', {
+        x: 4.55,
+        y: 1.62,
+        w: 0.9,
+        h: 0.9,
+        fontFace: 'Cairo',
+        fontSize: 28,
+        bold: true,
+        color: '16A34A',
+        align: 'center',
+        valign: 'middle',
+      });
+
+      slide.addText(s.title, {
+        x: 0.9,
+        y: 2.6,
+        w: 8.2,
+        h: 2.35,
+        fontFace: 'Cairo',
+        fontSize: 29,
+        bold: true,
+        color: colors.textMain,
+        align: 'center',
+        valign: 'middle',
+        rtlMode: true,
+      });
+    } else if (s.kind === 'page') {
+      slide.addText(s.title, {
+        x: 5.05,
+        y: 0.7,
+        w: 4.45,
+        h: 0.65,
         fontFace: 'Cairo',
         fontSize: 22,
         bold: true,
@@ -345,238 +397,29 @@ export async function exportSlidesToPptx(
         rtlMode: true,
       });
 
-      slide.addText('تقويم قبلي ← سؤال انطلاق ← مقدمة', {
-        x: 0.6,
-        y: 0.62,
-        w: 4.5,
-        h: 0.35,
-        fontFace: 'Tajawal',
-        fontSize: 12,
-        color: colors.textMuted,
-        align: 'left',
-        rtlMode: true,
-      });
-
-      // 1. أولاً: سؤال التقويم القبلي
-      slide.addShape(pptx.ShapeType.roundRect, {
-        x: 0.55,
-        y: 1.08,
-        w: 8.9,
-        h: 1.72,
-        rectRadius: 0.08,
-        fill: {color: colors.cardBg},
-        line: {color: colors.cardBorder, pt: 1.1},
-      });
-
-      slide.addShape(pptx.ShapeType.roundRect, {
-        x: 7.4,
-        y: 1.18,
-        w: 1.9,
-        h: 0.3,
-        rectRadius: 0.05,
-        fill: {color: colors.primary},
-        line: {color: colors.primary, pt: 0},
-      });
-
-      slide.addText('1. سؤال التقويم القبلي', {
-        x: 7.4,
-        y: 1.18,
-        w: 1.9,
-        h: 0.3,
-        fontFace: 'Tajawal',
-        fontSize: 10.5,
-        bold: true,
-        color: colors.primaryText,
-        align: 'center',
-        valign: 'middle',
-        rtlMode: true,
-      });
-
-      slide.addText(w.preAssessmentQuestion || '', {
-        x: 0.72,
-        y: 1.5,
-        w: 8.55,
-        h: 0.48,
-        fontFace: 'Cairo',
-        fontSize: 13.5,
-        bold: true,
-        color: colors.textMain,
-        align: 'right',
-        valign: 'top',
-        rtlMode: true,
-      });
-
-      const preDetails = [
-        `يقيس: ${w.preAssessmentSkillMeasured}`,
-        `الإجابة الصحيحة: ${w.preAssessmentCorrectAnswer}`,
-        `عند الخطأ: ${w.preAssessmentRemediation}`,
-      ].join('  |  ');
-
-      slide.addText(preDetails, {
-        x: 0.72,
-        y: 2.02,
-        w: 8.55,
-        h: 0.7,
-        fontFace: 'Tajawal',
-        fontSize: 10.5,
-        color: colors.textMuted,
-        align: 'right',
-        valign: 'top',
-        rtlMode: true,
-      });
-
-      // 2. ثانياً: سؤال التهيئة / سؤال الانطلاق
-      slide.addShape(pptx.ShapeType.roundRect, {
-        x: 0.55,
-        y: 2.9,
-        w: 8.9,
-        h: 1.18,
-        rectRadius: 0.08,
-        fill: {color: colors.cardBg},
-        line: {color: colors.accent, pt: 1.5},
-      });
-
-      slide.addShape(pptx.ShapeType.roundRect, {
-        x: 7.1,
-        y: 2.99,
-        w: 2.2,
-        h: 0.3,
-        rectRadius: 0.05,
-        fill: {color: colors.accentSoft},
-        line: {color: colors.accentSoft, pt: 0},
-      });
-
-      slide.addText('2. سؤال التهيئة / الانطلاق', {
-        x: 7.1,
-        y: 2.99,
-        w: 2.2,
-        h: 0.3,
-        fontFace: 'Tajawal',
-        fontSize: 10.5,
-        bold: true,
-        color: colors.textMain,
-        align: 'center',
-        valign: 'middle',
-        rtlMode: true,
-      });
-
-      slide.addText(w.hookQuestion || '', {
-        x: 0.72,
-        y: 3.31,
-        w: 8.55,
-        h: 0.42,
-        fontFace: 'Cairo',
-        fontSize: 13,
-        bold: true,
-        color: colors.textMain,
-        align: 'right',
-        valign: 'top',
-        rtlMode: true,
-      });
-
-      slide.addText(`طريقة العرض والمدة: ${w.hookPresentationMethod}`, {
-        x: 0.72,
-        y: 3.74,
-        w: 8.55,
-        h: 0.28,
-        fontFace: 'Tajawal',
-        fontSize: 10.5,
-        color: colors.textMuted,
-        align: 'right',
-        valign: 'middle',
-        rtlMode: true,
-      });
-
-      // 3. ثالثاً: المقدمة
-      slide.addShape(pptx.ShapeType.roundRect, {
-        x: 0.55,
-        y: 4.18,
-        w: 8.9,
-        h: 1.24,
-        rectRadius: 0.08,
-        fill: {color: colors.cardBg},
-        line: {color: colors.cardBorder, pt: 1.1},
-      });
-
-      slide.addText('3. المقدمة:', {
-        x: 8.15,
-        y: 4.26,
-        w: 1.15,
-        h: 0.3,
-        fontFace: 'Cairo',
-        fontSize: 11.5,
-        bold: true,
-        color: colors.primary,
-        align: 'right',
-        valign: 'middle',
-        rtlMode: true,
-      });
-
-      slide.addText(w.introduction || '', {
-        x: 0.72,
-        y: 4.54,
-        w: 8.55,
-        h: 0.82,
-        fontFace: 'Tajawal',
-        fontSize: 11.5,
-        color: colors.textMain,
-        align: 'right',
-        valign: 'top',
-        rtlMode: true,
-      });
-    } else if (s.kind === 'page') {
-      // Right column: title + bullets; Left column: embedded uploaded photo
-      slide.addText(s.title, {
-        x: 5.1,
-        y: 0.68,
-        w: 4.4,
-        h: 0.55,
-        fontFace: 'Cairo',
-        fontSize: 21,
-        bold: true,
-        color: colors.primary,
-        align: 'right',
-        rtlMode: true,
-      });
-
-      if (s.subtitle) {
-        slide.addText(s.subtitle, {
-          x: 5.1,
-          y: 1.22,
-          w: 4.4,
-          h: 0.35,
-          fontFace: 'Tajawal',
-          fontSize: 13,
-          bold: true,
-          color: colors.textMuted,
-          align: 'right',
-          rtlMode: true,
-        });
-      }
-
-      const startY = s.subtitle ? 1.65 : 1.35;
-      const bulletsToRender = s.bullets.slice(0, 5);
-      const boxH = Math.min(0.82, (3.6) / Math.max(bulletsToRender.length, 1) - 0.1);
+      const bulletsToRender = s.bullets.slice(0, 4);
+      const boxH = Math.min(0.92, 3.65 / Math.max(bulletsToRender.length, 1) - 0.12);
 
       bulletsToRender.forEach((pt, bIdx) => {
-        const y = startY + bIdx * (boxH + 0.1);
+        const y = 1.5 + bIdx * (boxH + 0.12);
         slide.addShape(pptx.ShapeType.roundRect, {
-          x: 5.1,
+          x: 5.05,
           y,
-          w: 4.4,
+          w: 4.45,
           h: boxH,
-          rectRadius: 0.07,
+          rectRadius: 0.08,
           fill: {color: colors.cardBg},
-          line: {color: colors.cardBorder, pt: 0.9},
+          line: {color: colors.cardBorder, pt: 1.1},
         });
 
         slide.addText(`•  ${pt}`, {
-          x: 5.25,
-          y: y + 0.04,
-          w: 4.1,
-          h: boxH - 0.08,
+          x: 5.2,
+          y: y + 0.05,
+          w: 4.15,
+          h: boxH - 0.1,
           fontFace: 'Tajawal',
-          fontSize: 13,
+          fontSize: 16,
+          bold: true,
           color: colors.textMain,
           align: 'right',
           valign: 'middle',
@@ -584,217 +427,127 @@ export async function exportSlidesToPptx(
         });
       });
 
-      // Embedded Photo Frame on Left
       slide.addShape(pptx.ShapeType.roundRect, {
         x: 0.45,
         y: 0.72,
         w: 4.4,
-        h: 4.45,
+        h: 4.5,
         rectRadius: 0.1,
         fill: {color: colors.cardBg},
-        line: {color: colors.cardBorder, pt: 1},
+        line: {color: colors.cardBorder, pt: 1.2},
       });
 
       if (s.imageDataUrl) {
         slide.addImage({
           data: s.imageDataUrl,
-          x: 0.58,
-          y: 0.85,
-          w: 4.14,
-          h: 4.19,
-          sizing: {type: 'contain', w: 4.14, h: 4.19},
+          x: 0.56,
+          y: 0.83,
+          w: 4.18,
+          h: 4.28,
+          sizing: {type: 'contain', w: 4.18, h: 4.28},
         });
       }
-    } else if (s.kind === 'assessment') {
-      slide.addText(s.title, {
-        x: 0.6,
-        y: 0.68,
-        w: 8.8,
-        h: 0.55,
-        fontFace: 'Cairo',
-        fontSize: 23,
-        bold: true,
-        color: colors.primary,
-        align: 'right',
-        rtlMode: true,
-      });
-
-      if (s.subtitle) {
-        slide.addText(s.subtitle, {
-          x: 0.6,
-          y: 1.24,
-          w: 8.8,
-          h: 0.35,
-          fontFace: 'Tajawal',
-          fontSize: 13,
-          color: colors.textMuted,
-          align: 'right',
-          rtlMode: true,
-        });
-      }
-
-      const items = (s.qaItems ?? []).slice(0, 3);
-      const count = Math.max(items.length, 1);
-      const gap = 0.25;
-      const cardW = (8.8 - gap * (count - 1)) / count;
-
-      items.forEach((qa, qIdx) => {
-        const cardX = 0.6 + (count - 1 - qIdx) * (cardW + gap);
-        slide.addShape(pptx.ShapeType.roundRect, {
-          x: cardX,
-          y: 1.75,
-          w: cardW,
-          h: 3.35,
-          rectRadius: 0.1,
-          fill: {color: colors.cardBg},
-          line: {color: colors.cardBorder, pt: 1.1},
-        });
-
-        slide.addShape(pptx.ShapeType.roundRect, {
-          x: cardX + cardW - 1.2,
-          y: 1.92,
-          w: 1.0,
-          h: 0.34,
-          rectRadius: 0.06,
-          fill: {color: colors.accentSoft},
-          line: {color: colors.accentSoft, pt: 0},
-        });
-
-        slide.addText(`السؤال ${qIdx + 1}`, {
-          x: cardX + cardW - 1.2,
-          y: 1.92,
-          w: 1.0,
-          h: 0.34,
-          fontFace: 'Tajawal',
-          fontSize: 11,
-          bold: true,
-          color: colors.textMain,
-          align: 'center',
-          valign: 'middle',
-          rtlMode: true,
-        });
-
-        slide.addText(qa.question, {
-          x: cardX + 0.18,
-          y: 2.38,
-          w: cardW - 0.36,
-          h: 1.4,
-          fontFace: 'Tajawal',
-          fontSize: 13,
-          bold: true,
-          color: colors.textMain,
-          align: 'right',
-          valign: 'top',
-          rtlMode: true,
-        });
-
-        slide.addShape(pptx.ShapeType.roundRect, {
-          x: cardX + 0.16,
-          y: 3.88,
-          w: cardW - 0.32,
-          h: 1.05,
-          rectRadius: 0.07,
-          fill: {color: colors.slideBg},
-          line: {color: colors.cardBorder, pt: 0.6},
-        });
-
-        slide.addText(`الإجابة: ${qa.answer}`, {
-          x: cardX + 0.24,
-          y: 3.94,
-          w: cardW - 0.48,
-          h: 0.92,
-          fontFace: 'Tajawal',
-          fontSize: 11.5,
-          color: colors.textMuted,
-          align: 'right',
-          valign: 'top',
-          rtlMode: true,
-        });
-      });
     } else {
-      // summary or custom slide
+      // summary (4 short points in huge font) or custom
       slide.addText(s.title, {
         x: 0.6,
-        y: 0.68,
+        y: 0.72,
         w: 8.8,
-        h: 0.58,
+        h: 0.65,
         fontFace: 'Cairo',
-        fontSize: 23,
+        fontSize: 28,
         bold: true,
         color: colors.primary,
         align: 'right',
         rtlMode: true,
       });
 
-      let nextY = 1.32;
-      if (s.subtitle) {
-        slide.addText(s.subtitle, {
-          x: 0.6,
-          y: nextY,
-          w: 8.8,
-          h: 0.45,
-          fontFace: 'Tajawal',
-          fontSize: 14,
-          color: colors.textMuted,
-          align: 'right',
-          rtlMode: true,
+      const bullets = s.bullets.slice(0, s.kind === 'summary' ? 4 : 5);
+      if (s.kind === 'summary') {
+        bullets.forEach((pt, bIdx) => {
+          const col = bIdx % 2;
+          const row = Math.floor(bIdx / 2);
+          const cardW = 4.25;
+          const cardH = 1.65;
+          const cardX = col === 0 ? 5.15 : 0.6;
+          const cardY = 1.58 + row * 1.85;
+
+          slide.addShape(pptx.ShapeType.roundRect, {
+            x: cardX,
+            y: cardY,
+            w: cardW,
+            h: cardH,
+            rectRadius: 0.1,
+            fill: {color: colors.cardBg},
+            line: {color: colors.cardBorder, pt: 1.3},
+          });
+
+          slide.addShape(pptx.ShapeType.roundRect, {
+            x: cardX + cardW - 0.72,
+            y: cardY + 0.18,
+            w: 0.52,
+            h: 0.52,
+            rectRadius: 0.08,
+            fill: {color: colors.accentSoft},
+            line: {color: colors.accentSoft, pt: 0},
+          });
+
+          slide.addText(`${bIdx + 1}`, {
+            x: cardX + cardW - 0.72,
+            y: cardY + 0.18,
+            w: 0.52,
+            h: 0.52,
+            fontFace: 'Cairo',
+            fontSize: 16,
+            bold: true,
+            color: colors.textMain,
+            align: 'center',
+            valign: 'middle',
+          });
+
+          slide.addText(pt, {
+            x: cardX + 0.2,
+            y: cardY + 0.76,
+            w: cardW - 0.4,
+            h: 0.76,
+            fontFace: 'Tajawal',
+            fontSize: 18,
+            bold: true,
+            color: colors.textMain,
+            align: 'right',
+            valign: 'top',
+            rtlMode: true,
+          });
         });
-        nextY += 0.52;
+      } else {
+        const availH = 3.5;
+        const rowH = Math.min(0.8, availH / Math.max(bullets.length, 1) - 0.1);
+        bullets.forEach((pt, bIdx) => {
+          const y = 1.55 + bIdx * (rowH + 0.12);
+          slide.addShape(pptx.ShapeType.roundRect, {
+            x: 0.6,
+            y,
+            w: 8.8,
+            h: rowH,
+            rectRadius: 0.08,
+            fill: {color: colors.cardBg},
+            line: {color: colors.cardBorder, pt: 1.1},
+          });
+          slide.addText(`${bIdx + 1}.  ${pt}`, {
+            x: 0.8,
+            y: y + 0.05,
+            w: 8.4,
+            h: rowH - 0.1,
+            fontFace: 'Tajawal',
+            fontSize: 17,
+            bold: true,
+            color: colors.textMain,
+            align: 'right',
+            valign: 'middle',
+            rtlMode: true,
+          });
+        });
       }
-
-      if (s.body) {
-        slide.addShape(pptx.ShapeType.roundRect, {
-          x: 0.6,
-          y: nextY,
-          w: 8.8,
-          h: 1.0,
-          rectRadius: 0.08,
-          fill: {color: colors.cardBg},
-          line: {color: colors.cardBorder, pt: 1},
-        });
-        slide.addText(s.body, {
-          x: 0.8,
-          y: nextY + 0.08,
-          w: 8.4,
-          h: 0.84,
-          fontFace: 'Tajawal',
-          fontSize: 13.5,
-          color: colors.textMain,
-          align: 'right',
-          valign: 'middle',
-          rtlMode: true,
-        });
-        nextY += 1.12;
-      }
-
-      const bullets = s.bullets.slice(0, 5);
-      const availH = Math.max(5.1 - nextY, 1.5);
-      const rowH = Math.min(0.75, availH / Math.max(bullets.length, 1) - 0.1);
-
-      bullets.forEach((pt, bIdx) => {
-        const y = nextY + bIdx * (rowH + 0.1);
-        slide.addShape(pptx.ShapeType.roundRect, {
-          x: 0.6,
-          y,
-          w: 8.8,
-          h: rowH,
-          rectRadius: 0.08,
-          fill: {color: colors.cardBg},
-          line: {color: colors.cardBorder, pt: 1},
-        });
-        slide.addText(`${bIdx + 1}.  ${pt}`, {
-          x: 0.8,
-          y: y + 0.05,
-          w: 8.4,
-          h: rowH - 0.1,
-          fontFace: 'Tajawal',
-          fontSize: 14,
-          color: colors.textMain,
-          align: 'right',
-          valign: 'middle',
-          rtlMode: true,
-        });
-      });
     }
   });
 

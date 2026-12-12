@@ -28,14 +28,14 @@ export const GRADES = [
 export type GradeOption = (typeof GRADES)[number] | (string & {});
 
 export const STRATEGIES = [
-  'التعلم النشط',
-  'التعلم التعاوني',
-  'العصف الذهني',
-  'التعلم باللعب',
-  'حل المشكلات',
-  'التعلم بالاستقصاء',
-  'القصة',
-  'المحاكاة',
+  'تعاوني',
+  'عصف ذهني',
+  'لعب',
+  'استقصاء',
+  'حل مشكلات',
+  'قصة',
+  'محاكاة',
+  'نشط',
 ] as const;
 
 export type StrategyOption = (typeof STRATEGIES)[number] | (string & {});
@@ -167,6 +167,12 @@ export interface PageAnalysis {
   points: string[];
 }
 
+export interface ActivityItem {
+  strategy: string;
+  question: string;
+  answer: string;
+}
+
 export interface AssessmentQuestion {
   question: string;
   answer: string;
@@ -185,10 +191,9 @@ export interface ChatMessage {
 export type SlideKind =
   | 'cover'
   | 'objectives'
-  | 'strategies'
-  | 'warmup'
+  | 'question'
+  | 'answer'
   | 'page'
-  | 'assessment'
   | 'summary'
   | 'custom';
 
@@ -208,6 +213,7 @@ export interface WarmupPlan {
   preAssessmentCorrectAnswer: string;
   preAssessmentRemediation: string;
   hookQuestion: string;
+  hookAnswer: string;
   hookPresentationMethod: string;
   introduction: string;
 }
@@ -218,6 +224,7 @@ export const INITIAL_WARMUP_PLAN: WarmupPlan = {
   preAssessmentCorrectAnswer: '',
   preAssessmentRemediation: '',
   hookQuestion: '',
+  hookAnswer: '',
   hookPresentationMethod: '',
   introduction: '',
 };
@@ -229,6 +236,8 @@ export interface SlideData {
   subtitle?: string;
   body?: string;
   bullets: string[];
+  questionBadge?: string;
+  strategyTag?: string;
   metaSubject?: string;
   metaGrade?: string;
   metaDuration?: string;
@@ -252,6 +261,7 @@ export interface LessonState {
   simplifiedExplanation: string;
   keyPoints: string[];
   pageAnalyses: PageAnalysis[];
+  activities: ActivityItem[];
   hookQuestion: string;
   warmup: WarmupPlan;
   assessmentQuestions: AssessmentQuestion[];
@@ -275,6 +285,7 @@ export const INITIAL_LESSON_STATE: LessonState = {
   simplifiedExplanation: '',
   keyPoints: [],
   pageAnalyses: [],
+  activities: [],
   hookQuestion: '',
   warmup: {...INITIAL_WARMUP_PLAN},
   assessmentQuestions: [],

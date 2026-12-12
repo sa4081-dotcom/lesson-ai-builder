@@ -1,13 +1,14 @@
 import React, {useEffect, useState} from 'react';
+import {AnimatePresence, motion} from 'motion/react';
 import {
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Copy,
   Download,
   Eye,
-  EyeOff,
   FilePlus2,
-  Lightbulb,
+  HelpCircle,
   Loader2,
   Maximize2,
   Minimize2,
@@ -43,6 +44,7 @@ interface EditableFieldProps {
   onChange: (val: string) => void;
   multiline?: boolean;
   readOnly?: boolean;
+  centered?: boolean;
   className?: string;
   style?: React.CSSProperties;
   placeholder?: string;
@@ -54,6 +56,7 @@ const EditableField: React.FC<EditableFieldProps> = ({
   onChange,
   multiline = false,
   readOnly = false,
+  centered = false,
   className = '',
   style,
   placeholder = 'اضغط للتعديل...',
@@ -79,7 +82,9 @@ const EditableField: React.FC<EditableFieldProps> = ({
           aria-label={ariaLabel}
           onChange={(e) => onChange(e.target.value)}
           onBlur={() => setEditing(false)}
-          className={`w-full rounded-lg border-2 border-teal-600 bg-white/95 px-2.5 py-1.5 text-slate-900 shadow-sm focus:outline-none ${className}`}
+          className={`w-full rounded-xl border-2 border-teal-600 bg-white px-3 py-2 text-slate-900 shadow-sm focus:outline-none ${
+            centered ? 'text-center' : 'text-right'
+          } ${className}`}
           style={{...style, color: '#0F172A'}}
         />
       );
@@ -95,7 +100,9 @@ const EditableField: React.FC<EditableFieldProps> = ({
         onKeyDown={(e) => {
           if (e.key === 'Enter') setEditing(false);
         }}
-        className={`w-full rounded-lg border-2 border-teal-600 bg-white/95 px-2.5 py-1 text-slate-900 shadow-sm focus:outline-none ${className}`}
+        className={`w-full rounded-xl border-2 border-teal-600 bg-white px-3 py-1.5 text-slate-900 shadow-sm focus:outline-none ${
+          centered ? 'text-center' : 'text-right'
+        } ${className}`}
         style={{...style, color: '#0F172A'}}
       />
     );
@@ -106,7 +113,9 @@ const EditableField: React.FC<EditableFieldProps> = ({
       type="button"
       onClick={() => setEditing(true)}
       title="اضغط لتعديل النص"
-      className={`group/edit w-full cursor-text rounded-lg border border-transparent px-1.5 py-0.5 text-right transition-colors hover:border-dashed hover:border-slate-400/70 hover:bg-black/[0.03] ${className}`}
+      className={`group/edit w-full cursor-text rounded-xl border border-transparent px-2 py-1 transition-colors hover:border-dashed hover:border-slate-400/70 hover:bg-black/[0.03] ${
+        centered ? 'text-center' : 'text-right'
+      } ${className}`}
       style={style}
     >
       {value ? (
@@ -124,8 +133,8 @@ interface SlideCanvasProps {
   totalSlides: number;
   theme: TemplateTheme;
   readOnly?: boolean;
-  showAnswers: boolean;
   onChangeSlide: (updated: SlideData) => void;
+  onRevealAnswer?: () => void;
 }
 
 const SlideCanvas: React.FC<SlideCanvasProps> = ({
@@ -134,8 +143,8 @@ const SlideCanvas: React.FC<SlideCanvasProps> = ({
   totalSlides,
   theme,
   readOnly = false,
-  showAnswers,
   onChangeSlide,
+  onRevealAnswer,
 }) => {
   const updateField = <K extends keyof SlideData>(key: K, val: SlideData[K]) => {
     onChangeSlide({...slide, [key]: val});
@@ -148,24 +157,17 @@ const SlideCanvas: React.FC<SlideCanvasProps> = ({
   };
 
   const addBullet = () => {
-    onChangeSlide({...slide, bullets: [...slide.bullets, 'نقطة جديدة قابلة للتعديل']});
+    onChangeSlide({...slide, bullets: [...slide.bullets, 'نقطة جديدة']});
   };
 
   const removeBullet = (idx: number) => {
     onChangeSlide({...slide, bullets: slide.bullets.filter((_, i) => i !== idx)});
   };
 
-  const updateStrategy = (idx: number, field: 'name' | 'reason', val: string) => {
-    const list = [...(slide.strategies ?? [])];
-    list[idx] = {...list[idx], [field]: val};
-    onChangeSlide({...slide, strategies: list});
-  };
-
-  const updateQA = (idx: number, field: 'question' | 'answer', val: string) => {
-    const list = [...(slide.qaItems ?? [])];
-    list[idx] = {...list[idx], [field]: val};
-    onChangeSlide({...slide, qaItems: list});
-  };
+  const canRevealNext =
+    slide.kind === 'question' &&
+    slideIndex < totalSlides - 1 &&
+    typeof onRevealAnswer === 'function';
 
   return (
     <div
@@ -175,7 +177,7 @@ const SlideCanvas: React.FC<SlideCanvasProps> = ({
         backgroundColor: theme.slideBg,
         borderColor: theme.cardBorder,
         color: theme.textMain,
-        minHeight: '420px',
+        minHeight: '460px',
       }}
     >
       {/* Top Colored Header Strip */}
@@ -183,8 +185,8 @@ const SlideCanvas: React.FC<SlideCanvasProps> = ({
         className="flex items-center justify-between gap-4 px-6 py-3"
         style={{backgroundColor: theme.primary, color: theme.primaryText}}
       >
-        <div className="flex items-center gap-2 text-xs font-bold opacity-95">
-          <span>{slide.metaSubject || 'عرض الدرس التعليمي'}</span>
+        <div className="flex items-center gap-2 text-sm font-bold opacity-95">
+          <span>{slide.metaSubject || 'عرض الدرس'}</span>
           {slide.metaGrade && (
             <>
               <span aria-hidden="true">·</span>
@@ -192,666 +194,334 @@ const SlideCanvas: React.FC<SlideCanvasProps> = ({
             </>
           )}
         </div>
-        <div className="tabular-nums-ar text-xs font-bold opacity-95">
+        <div className="tabular-nums-ar text-sm font-bold opacity-95">
           شريحة {slideIndex + 1} من {totalSlides}
         </div>
       </div>
 
-      {/* Slide Content Area */}
-      <div className="flex flex-1 flex-col justify-between p-5 sm:p-8">
-        {slide.kind === 'cover' && (
-          <div className="my-auto flex flex-col justify-center space-y-6 py-4">
-            <div
-              className="inline-flex w-fit items-center gap-2 rounded-xl px-4 py-1.5 text-sm font-bold"
-              style={{backgroundColor: theme.accentSoft, color: theme.textMain}}
-            >
-              <span>{slide.metaSubject || 'المادة'}</span>
-              <span aria-hidden="true">·</span>
-              <span>{slide.metaGrade || 'الصف'}</span>
-              {slide.metaDuration && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>{slide.metaDuration}</span>
-                </>
-              )}
-            </div>
-
-            <EditableField
-              value={slide.title}
-              onChange={(v) => updateField('title', v)}
-              readOnly={readOnly}
-              ariaLabel="عنوان الدرس"
-              className="font-display text-2xl font-extrabold leading-snug sm:text-4xl"
-              style={{color: theme.textMain}}
-            />
-
-            <div
-              className="rounded-2xl border p-5"
-              style={{backgroundColor: theme.cardBg, borderColor: theme.cardBorder}}
-            >
-              <EditableField
-                value={slide.subtitle || ''}
-                onChange={(v) => updateField('subtitle', v)}
-                multiline
-                readOnly={readOnly}
-                ariaLabel="ملخص الغلاف"
-                className="text-base leading-relaxed sm:text-lg"
-                style={{color: theme.textMuted}}
-              />
-            </div>
-
-            {!readOnly && (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div
-                  className="rounded-xl border p-3"
-                  style={{backgroundColor: theme.cardBg, borderColor: theme.cardBorder}}
-                >
-                  <div className="text-xs font-bold" style={{color: theme.textMuted}}>
-                    المادة
-                  </div>
-                  <EditableField
-                    value={slide.metaSubject || ''}
-                    onChange={(v) => updateField('metaSubject', v)}
-                    className="mt-1 text-sm font-bold"
-                    style={{color: theme.textMain}}
-                  />
-                </div>
-                <div
-                  className="rounded-xl border p-3"
-                  style={{backgroundColor: theme.cardBg, borderColor: theme.cardBorder}}
-                >
-                  <div className="text-xs font-bold" style={{color: theme.textMuted}}>
-                    الصف
-                  </div>
-                  <EditableField
-                    value={slide.metaGrade || ''}
-                    onChange={(v) => updateField('metaGrade', v)}
-                    className="mt-1 text-sm font-bold"
-                    style={{color: theme.textMain}}
-                  />
-                </div>
-                <div
-                  className="rounded-xl border p-3"
-                  style={{backgroundColor: theme.cardBg, borderColor: theme.cardBorder}}
-                >
-                  <div className="text-xs font-bold" style={{color: theme.textMuted}}>
-                    مدة الحصة
-                  </div>
-                  <EditableField
-                    value={slide.metaDuration || ''}
-                    onChange={(v) => updateField('metaDuration', v)}
-                    className="mt-1 text-sm font-bold"
-                    style={{color: theme.textMain}}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {slide.kind === 'objectives' && (
-          <div className="space-y-5">
-            <div>
-              <div className="flex items-center gap-2.5">
-                <Target className="h-6 w-6 shrink-0" style={{color: theme.accent}} />
-                <EditableField
-                  value={slide.title}
-                  onChange={(v) => updateField('title', v)}
-                  readOnly={readOnly}
-                  className="font-display text-2xl font-bold sm:text-3xl"
-                  style={{color: theme.textMain}}
-                />
-              </div>
-              {slide.subtitle !== undefined && (
-                <EditableField
-                  value={slide.subtitle}
-                  onChange={(v) => updateField('subtitle', v)}
-                  readOnly={readOnly}
-                  className="mt-1 text-sm sm:text-base"
-                  style={{color: theme.textMuted}}
-                />
-              )}
-            </div>
-
-            <div className="space-y-3">
-              {slide.bullets.map((obj, i) => (
-                <div
-                  key={i}
-                  className="flex items-center gap-3.5 rounded-2xl border p-4"
-                  style={{backgroundColor: theme.cardBg, borderColor: theme.cardBorder}}
-                >
-                  <div
-                    className="tabular-nums-ar flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-base font-bold"
-                    style={{backgroundColor: theme.primary, color: theme.primaryText}}
-                  >
-                    {i + 1}
-                  </div>
-                  <div className="flex-1">
-                    <EditableField
-                      value={obj}
-                      onChange={(v) => updateBullet(i, v)}
-                      readOnly={readOnly}
-                      className="text-base font-semibold sm:text-lg"
-                      style={{color: theme.textMain}}
-                    />
-                  </div>
-                  {!readOnly && slide.bullets.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => removeBullet(i)}
-                      aria-label="حذف الهدف"
-                      className="rounded-lg p-1.5 text-red-600 hover:bg-red-50"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )}
-                </div>
-              ))}
-              {!readOnly && (
-                <button
-                  type="button"
-                  onClick={addBullet}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                >
-                  <Plus className="h-4 w-4" />
-                  إضافة هدف
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {slide.kind === 'strategies' && (
-          <div className="space-y-5">
-            <div>
-              <div className="flex items-center gap-2.5">
-                <Sparkles className="h-6 w-6 shrink-0" style={{color: theme.accent}} />
-                <EditableField
-                  value={slide.title}
-                  onChange={(v) => updateField('title', v)}
-                  readOnly={readOnly}
-                  className="font-display text-2xl font-bold sm:text-3xl"
-                  style={{color: theme.textMain}}
-                />
-              </div>
-              {slide.subtitle !== undefined && (
-                <EditableField
-                  value={slide.subtitle}
-                  onChange={(v) => updateField('subtitle', v)}
-                  readOnly={readOnly}
-                  className="mt-1 text-sm sm:text-base"
-                  style={{color: theme.textMuted}}
-                />
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {(slide.strategies ?? []).map((item, i) => (
-                <div
-                  key={i}
-                  className="flex flex-col justify-between rounded-2xl border p-5"
-                  style={{backgroundColor: theme.cardBg, borderColor: theme.cardBorder}}
-                >
-                  <div>
-                    <div
-                      className="mb-3 inline-flex rounded-lg px-3 py-1 text-xs font-bold"
-                      style={{backgroundColor: theme.accentSoft, color: theme.textMain}}
-                    >
-                      استراتيجية {i + 1}
-                    </div>
-                    <EditableField
-                      value={item.name}
-                      onChange={(v) => updateStrategy(i, 'name', v)}
-                      readOnly={readOnly}
-                      className="font-display text-lg font-bold"
-                      style={{color: theme.primary}}
-                    />
-                    <EditableField
-                      value={item.reason}
-                      onChange={(v) => updateStrategy(i, 'reason', v)}
-                      multiline
-                      readOnly={readOnly}
-                      className="mt-2 text-sm leading-relaxed"
-                      style={{color: theme.textMuted}}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {slide.kind === 'warmup' && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <Lightbulb className="h-6 w-6 shrink-0" style={{color: theme.accent}} />
-                <EditableField
-                  value={slide.title}
-                  onChange={(v) => updateField('title', v)}
-                  readOnly={readOnly}
-                  className="font-display text-2xl font-bold sm:text-3xl"
-                  style={{color: theme.textMain}}
-                />
-              </div>
-              {slide.subtitle !== undefined && (
-                <EditableField
-                  value={slide.subtitle}
-                  onChange={(v) => updateField('subtitle', v)}
-                  readOnly={readOnly}
-                  className="text-xs font-semibold sm:text-sm"
-                  style={{color: theme.textMuted}}
-                />
-              )}
-            </div>
-
-            {(() => {
-              const w = slide.warmup ?? {
-                preAssessmentQuestion: '',
-                preAssessmentSkillMeasured: '',
-                preAssessmentCorrectAnswer: '',
-                preAssessmentRemediation: '',
-                hookQuestion: slide.body || '',
-                hookPresentationMethod: '',
-                introduction: '',
-              };
-              const updateWarmup = (field: keyof typeof w, val: string) => {
-                onChangeSlide({
-                  ...slide,
-                  body: field === 'hookQuestion' ? val : slide.body,
-                  warmup: {...w, [field]: val},
-                });
-              };
-
-              return (
-                <div className="space-y-3">
-                  {/* 1. أولاً: سؤال التقويم القبلي */}
-                  <div
-                    className="rounded-2xl border p-4"
-                    style={{backgroundColor: theme.cardBg, borderColor: theme.cardBorder}}
-                  >
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <span
-                        className="rounded-lg px-2.5 py-1 text-xs font-bold"
-                        style={{backgroundColor: theme.primary, color: theme.primaryText}}
-                      >
-                        1. سؤال التقويم القبلي
-                      </span>
-                    </div>
-
-                    <EditableField
-                      value={w.preAssessmentQuestion}
-                      onChange={(v) => updateWarmup('preAssessmentQuestion', v)}
-                      multiline
-                      readOnly={readOnly}
-                      placeholder="اكتب سؤال التقويم القبلي المحدد..."
-                      className="font-display text-base font-bold leading-relaxed sm:text-lg"
-                      style={{color: theme.textMain}}
-                    />
-
-                    <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                      <div
-                        className="rounded-xl p-2.5 text-xs"
-                        style={{backgroundColor: theme.slideBg}}
-                      >
-                        <div className="font-bold" style={{color: theme.primary}}>
-                          المعلومة السابقة المقاسة:
-                        </div>
-                        <EditableField
-                          value={w.preAssessmentSkillMeasured}
-                          onChange={(v) => updateWarmup('preAssessmentSkillMeasured', v)}
-                          multiline
-                          readOnly={readOnly}
-                          className="mt-0.5 text-xs leading-relaxed"
-                          style={{color: theme.textMuted}}
-                        />
-                      </div>
-
-                      {(showAnswers || !readOnly) && (
-                        <div
-                          className="rounded-xl p-2.5 text-xs"
-                          style={{backgroundColor: theme.slideBg}}
-                        >
-                          <div className="font-bold" style={{color: theme.primary}}>
-                            الإجابة الصحيحة المتوقعة:
-                          </div>
-                          <EditableField
-                            value={w.preAssessmentCorrectAnswer}
-                            onChange={(v) => updateWarmup('preAssessmentCorrectAnswer', v)}
-                            multiline
-                            readOnly={readOnly}
-                            className="mt-0.5 text-xs leading-relaxed"
-                            style={{color: theme.textMuted}}
-                          />
-                        </div>
-                      )}
-
-                      <div
-                        className="rounded-xl p-2.5 text-xs"
-                        style={{backgroundColor: theme.slideBg}}
-                      >
-                        <div className="font-bold" style={{color: theme.accent}}>
-                          عند الخطأ (المعالجة):
-                        </div>
-                        <EditableField
-                          value={w.preAssessmentRemediation}
-                          onChange={(v) => updateWarmup('preAssessmentRemediation', v)}
-                          multiline
-                          readOnly={readOnly}
-                          className="mt-0.5 text-xs leading-relaxed"
-                          style={{color: theme.textMuted}}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 2. ثانياً: سؤال التهيئة / سؤال الانطلاق */}
-                  <div
-                    className="rounded-2xl border-2 p-4"
-                    style={{backgroundColor: theme.cardBg, borderColor: theme.accent}}
-                  >
-                    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                      <span
-                        className="rounded-lg px-2.5 py-1 text-xs font-bold"
-                        style={{backgroundColor: theme.accentSoft, color: theme.textMain}}
-                      >
-                        2. سؤال التهيئة / سؤال الانطلاق
-                      </span>
-                    </div>
-
-                    <EditableField
-                      value={w.hookQuestion}
-                      onChange={(v) => updateWarmup('hookQuestion', v)}
-                      multiline
-                      readOnly={readOnly}
-                      placeholder="سؤال الانطلاق المشوق..."
-                      className="font-display text-base font-bold leading-relaxed sm:text-lg"
-                      style={{color: theme.textMain}}
-                    />
-
-                    <div
-                      className="mt-2 rounded-xl p-2.5 text-xs"
-                      style={{backgroundColor: theme.slideBg}}
-                    >
-                      <span className="font-bold" style={{color: theme.accent}}>
-                        طريقة العرض والمدة:{' '}
-                      </span>
-                      <EditableField
-                        value={w.hookPresentationMethod}
-                        onChange={(v) => updateWarmup('hookPresentationMethod', v)}
-                        readOnly={readOnly}
-                        className="text-xs leading-relaxed"
-                        style={{color: theme.textMuted}}
-                      />
-                    </div>
-                  </div>
-
-                  {/* 3. ثالثاً: المقدمة */}
-                  <div
-                    className="rounded-2xl border p-4"
-                    style={{backgroundColor: theme.cardBg, borderColor: theme.cardBorder}}
-                  >
-                    <div className="mb-1.5">
-                      <span
-                        className="rounded-lg px-2.5 py-1 text-xs font-bold"
-                        style={{backgroundColor: theme.slideBg, color: theme.primary}}
-                      >
-                        3. المقدمة
-                      </span>
-                    </div>
-
-                    <EditableField
-                      value={w.introduction}
-                      onChange={(v) => updateWarmup('introduction', v)}
-                      multiline
-                      readOnly={readOnly}
-                      placeholder="المقدمة التي تربط بين ما يعرفه الطلاب وما سيتعلمونه اليوم..."
-                      className="text-sm font-medium leading-relaxed sm:text-base"
-                      style={{color: theme.textMain}}
-                    />
-                  </div>
-                </div>
-              );
-            })()}
-          </div>
-        )}
-
-        {slide.kind === 'page' && (
-          <div className="grid flex-1 grid-cols-1 items-center gap-6 lg:grid-cols-12">
-            {/* Right side in RTL: Title & Key Points */}
-            <div className="space-y-4 lg:col-span-6">
-              <div>
-                <EditableField
-                  value={slide.title}
-                  onChange={(v) => updateField('title', v)}
-                  readOnly={readOnly}
-                  className="font-display text-xl font-bold sm:text-2xl"
-                  style={{color: theme.primary}}
-                />
-                {slide.subtitle && (
-                  <EditableField
-                    value={slide.subtitle}
-                    onChange={(v) => updateField('subtitle', v)}
-                    readOnly={readOnly}
-                    className="mt-1 text-sm font-semibold"
-                    style={{color: theme.textMuted}}
-                  />
+      {/* Animated Slide Content Area */}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={slide.id}
+          initial={
+            slide.kind === 'answer'
+              ? {opacity: 0, y: 48, scale: 0.9}
+              : {opacity: 0, y: 12, scale: 0.985}
+          }
+          animate={{opacity: 1, y: 0, scale: 1}}
+          exit={{opacity: 0, y: -12, scale: 0.985}}
+          transition={
+            slide.kind === 'answer'
+              ? {type: 'spring', stiffness: 260, damping: 22}
+              : {duration: 0.24, ease: 'easeOut'}
+          }
+          className="flex flex-1 flex-col justify-between p-6 sm:p-10"
+        >
+          {/* 1. COVER SLIDE: Lesson title ONLY in huge bold font */}
+          {slide.kind === 'cover' && (
+            <div className="my-auto flex flex-col items-center justify-center space-y-6 py-8 text-center">
+              <div
+                className="inline-flex items-center gap-2.5 rounded-2xl px-5 py-2 text-base font-bold"
+                style={{backgroundColor: theme.accentSoft, color: theme.textMain}}
+              >
+                <span>{slide.metaSubject || 'المادة'}</span>
+                <span aria-hidden="true">·</span>
+                <span>{slide.metaGrade || 'الصف'}</span>
+                {slide.metaDuration && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>{slide.metaDuration}</span>
+                  </>
                 )}
               </div>
 
-              <div className="space-y-2.5">
-                {slide.bullets.map((pt, i) => (
+              <EditableField
+                value={slide.title}
+                onChange={(v) => updateField('title', v)}
+                readOnly={readOnly}
+                centered
+                ariaLabel="اسم الدرس"
+                className="font-display text-4xl font-extrabold leading-tight sm:text-6xl"
+                style={{color: theme.textMain}}
+              />
+            </div>
+          )}
+
+          {/* 2. OBJECTIVES SLIDE: 3 objectives in large bold cards */}
+          {slide.kind === 'objectives' && (
+            <div className="my-auto space-y-6">
+              <div className="flex items-center gap-3">
+                <Target className="h-8 w-8 shrink-0" style={{color: theme.accent}} />
+                <EditableField
+                  value={slide.title}
+                  onChange={(v) => updateField('title', v)}
+                  readOnly={readOnly}
+                  className="font-display text-3xl font-extrabold sm:text-4xl"
+                  style={{color: theme.primary}}
+                />
+              </div>
+
+              <div className="space-y-4">
+                {slide.bullets.slice(0, 3).map((obj, i) => (
                   <div
                     key={i}
-                    className="flex items-start gap-2.5 rounded-xl border p-3.5"
+                    className="flex items-center gap-4 rounded-2xl border-2 p-5 shadow-xs"
+                    style={{backgroundColor: theme.cardBg, borderColor: theme.cardBorder}}
+                  >
+                    <div
+                      className="tabular-nums-ar flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl font-extrabold"
+                      style={{backgroundColor: theme.primary, color: theme.primaryText}}
+                    >
+                      {i + 1}
+                    </div>
+                    <div className="flex-1">
+                      <EditableField
+                        value={obj}
+                        onChange={(v) => updateBullet(i, v)}
+                        readOnly={readOnly}
+                        className="text-xl font-extrabold leading-snug sm:text-2xl"
+                        style={{color: theme.textMain}}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 3, 5, 8a, 9a. QUESTION SLIDE: Question ONLY in huge bold centered typography + "أظهر الإجابة" button */}
+          {slide.kind === 'question' && (
+            <div className="my-auto flex flex-1 flex-col items-center justify-between gap-6 py-4 text-center">
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <span
+                  className="inline-flex items-center gap-2 rounded-2xl px-5 py-2 text-base font-extrabold"
+                  style={{backgroundColor: theme.accentSoft, color: theme.textMain}}
+                >
+                  <HelpCircle className="h-5 w-5" style={{color: theme.accent}} />
+                  {slide.questionBadge || 'سؤال'}
+                </span>
+
+                {slide.strategyTag && (
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-2xl px-5 py-2 text-base font-extrabold"
+                    style={{backgroundColor: theme.primary, color: theme.primaryText}}
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    {slide.strategyTag}
+                  </span>
+                )}
+              </div>
+
+              <div
+                className="flex w-full flex-1 items-center justify-center rounded-3xl border-2 px-6 py-10 shadow-xs sm:px-10"
+                style={{backgroundColor: theme.cardBg, borderColor: theme.accent}}
+              >
+                <EditableField
+                  value={slide.title}
+                  onChange={(v) => updateField('title', v)}
+                  multiline
+                  readOnly={readOnly}
+                  centered
+                  ariaLabel="نص السؤال"
+                  className="font-display text-3xl font-extrabold leading-snug sm:text-5xl"
+                  style={{color: theme.textMain}}
+                />
+              </div>
+
+              {canRevealNext && (
+                <button
+                  type="button"
+                  onClick={onRevealAnswer}
+                  className="inline-flex min-h-[54px] items-center justify-center gap-2.5 rounded-2xl px-8 py-3.5 text-lg font-extrabold shadow-md transition-transform hover:scale-[1.03] active:scale-[0.98]"
+                  style={{backgroundColor: theme.accent, color: '#FFFFFF'}}
+                >
+                  <Eye className="h-6 w-6" />
+                  أظهر الإجابة
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* 4, 6, 8b, 9b. ANSWER SLIDE: Answer ONLY with large green checkmark & zoom/upward entrance */}
+          {slide.kind === 'answer' && (
+            <div className="my-auto flex flex-1 flex-col items-center justify-center gap-6 py-4 text-center">
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <span
+                  className="inline-flex items-center gap-2 rounded-2xl px-5 py-2 text-base font-extrabold"
+                  style={{backgroundColor: '#DCFCE7', color: '#14532D'}}
+                >
+                  {slide.questionBadge || 'الإجابة الصحيحة'}
+                </span>
+
+                {slide.strategyTag && (
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-2xl px-5 py-2 text-base font-extrabold"
+                    style={{backgroundColor: theme.accentSoft, color: theme.textMain}}
+                  >
+                    {slide.strategyTag}
+                  </span>
+                )}
+              </div>
+
+              <motion.div
+                initial={{scale: 0.6, opacity: 0}}
+                animate={{scale: 1, opacity: 1}}
+                transition={{type: 'spring', stiffness: 320, damping: 18, delay: 0.08}}
+                className="flex flex-col items-center gap-5 w-full rounded-3xl border-2 px-6 py-10 shadow-sm sm:px-10"
+                style={{backgroundColor: theme.cardBg, borderColor: '#16A34A'}}
+              >
+                <div
+                  className="flex h-20 w-20 items-center justify-center rounded-full"
+                  style={{backgroundColor: '#DCFCE7'}}
+                >
+                  <CheckCircle2 className="h-12 w-12 text-emerald-600" />
+                </div>
+
+                <EditableField
+                  value={slide.title}
+                  onChange={(v) => updateField('title', v)}
+                  multiline
+                  readOnly={readOnly}
+                  centered
+                  ariaLabel="نص الإجابة"
+                  className="font-display text-3xl font-extrabold leading-snug sm:text-5xl"
+                  style={{color: theme.textMain}}
+                />
+              </motion.div>
+            </div>
+          )}
+
+          {/* 7. PAGE CONTENT SLIDE: Large uploaded photo + large short bullets */}
+          {slide.kind === 'page' && (
+            <div className="grid flex-1 grid-cols-1 items-center gap-6 lg:grid-cols-12">
+              <div className="space-y-4 lg:col-span-6">
+                <EditableField
+                  value={slide.title}
+                  onChange={(v) => updateField('title', v)}
+                  readOnly={readOnly}
+                  className="font-display text-2xl font-extrabold sm:text-3xl"
+                  style={{color: theme.primary}}
+                />
+
+                <div className="space-y-3">
+                  {slide.bullets.map((pt, i) => (
+                    <div
+                      key={i}
+                      className="flex items-start gap-3 rounded-2xl border-2 p-4"
+                      style={{backgroundColor: theme.cardBg, borderColor: theme.cardBorder}}
+                    >
+                      <span
+                        className="mt-2 h-3 w-3 shrink-0 rounded-full"
+                        style={{backgroundColor: theme.accent}}
+                      />
+                      <div className="flex-1">
+                        <EditableField
+                          value={pt}
+                          onChange={(v) => updateBullet(i, v)}
+                          multiline
+                          readOnly={readOnly}
+                          className="text-lg font-bold leading-snug sm:text-xl"
+                          style={{color: theme.textMain}}
+                        />
+                      </div>
+                      {!readOnly && slide.bullets.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeBullet(i)}
+                          aria-label="حذف النقطة"
+                          className="rounded-lg p-1 text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={addBullet}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      إضافة نقطة
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="lg:col-span-6">
+                {slide.imageDataUrl ? (
+                  <div
+                    className="overflow-hidden rounded-2xl border-2 p-2"
+                    style={{backgroundColor: theme.cardBg, borderColor: theme.cardBorder}}
+                  >
+                    <img
+                      src={slide.imageDataUrl}
+                      alt={slide.title}
+                      className="max-h-[420px] w-full rounded-xl object-contain"
+                    />
+                  </div>
+                ) : (
+                  <div
+                    className="flex h-60 items-center justify-center rounded-2xl border border-dashed text-base font-bold"
+                    style={{borderColor: theme.cardBorder, color: theme.textMuted}}
+                  >
+                    لا توجد صورة مرفقة
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 10. SUMMARY SLIDE (4 big bold points) & CUSTOM SLIDE */}
+          {(slide.kind === 'summary' || slide.kind === 'custom') && (
+            <div className="my-auto space-y-5">
+              <EditableField
+                value={slide.title}
+                onChange={(v) => updateField('title', v)}
+                readOnly={readOnly}
+                className="font-display text-3xl font-extrabold sm:text-4xl"
+                style={{color: theme.primary}}
+              />
+
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                {slide.bullets.slice(0, slide.kind === 'summary' ? 4 : 6).map((pt, i) => (
+                  <div
+                    key={i}
+                    className="flex items-center gap-3.5 rounded-2xl border-2 p-5"
                     style={{backgroundColor: theme.cardBg, borderColor: theme.cardBorder}}
                   >
                     <span
-                      className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{backgroundColor: theme.accent}}
-                    />
+                      className="tabular-nums-ar flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg font-extrabold"
+                      style={{backgroundColor: theme.accentSoft, color: theme.textMain}}
+                    >
+                      {i + 1}
+                    </span>
                     <div className="flex-1">
                       <EditableField
                         value={pt}
                         onChange={(v) => updateBullet(i, v)}
                         multiline
                         readOnly={readOnly}
-                        className="text-sm font-medium leading-relaxed sm:text-base"
+                        className="text-lg font-extrabold leading-snug sm:text-xl"
                         style={{color: theme.textMain}}
                       />
                     </div>
-                    {!readOnly && slide.bullets.length > 1 && (
+                    {!readOnly && slide.bullets.length > 1 && slide.kind === 'custom' && (
                       <button
                         type="button"
                         onClick={() => removeBullet(i)}
                         aria-label="حذف النقطة"
                         className="rounded-lg p-1 text-red-600 hover:bg-red-50"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     )}
                   </div>
                 ))}
-                {!readOnly && (
-                  <button
-                    type="button"
-                    onClick={addBullet}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    إضافة نقطة
-                  </button>
-                )}
               </div>
-            </div>
 
-            {/* Left side in RTL: Large Clear Uploaded Lesson Photo */}
-            <div className="lg:col-span-6">
-              {slide.imageDataUrl ? (
-                <div
-                  className="overflow-hidden rounded-2xl border p-2"
-                  style={{backgroundColor: theme.cardBg, borderColor: theme.cardBorder}}
-                >
-                  <img
-                    src={slide.imageDataUrl}
-                    alt={slide.title}
-                    className="max-h-[360px] w-full rounded-xl object-contain"
-                  />
-                </div>
-              ) : (
-                <div
-                  className="flex h-52 items-center justify-center rounded-2xl border border-dashed text-sm"
-                  style={{borderColor: theme.cardBorder, color: theme.textMuted}}
-                >
-                  لا توجد صورة مرفقة لهذه الشريحة
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {slide.kind === 'assessment' && (
-          <div className="space-y-4">
-            <div>
-              <EditableField
-                value={slide.title}
-                onChange={(v) => updateField('title', v)}
-                readOnly={readOnly}
-                className="font-display text-2xl font-bold sm:text-3xl"
-                style={{color: theme.textMain}}
-              />
-              {slide.subtitle !== undefined && (
-                <EditableField
-                  value={slide.subtitle}
-                  onChange={(v) => updateField('subtitle', v)}
-                  readOnly={readOnly}
-                  className="mt-1 text-sm sm:text-base"
-                  style={{color: theme.textMuted}}
-                />
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
-              {(slide.qaItems ?? []).map((qa, i) => (
-                <div
-                  key={i}
-                  className="flex flex-col justify-between gap-3 rounded-2xl border p-4"
-                  style={{backgroundColor: theme.cardBg, borderColor: theme.cardBorder}}
-                >
-                  <div>
-                    <div
-                      className="tabular-nums-ar mb-2 inline-block rounded-lg px-2.5 py-0.5 text-xs font-bold"
-                      style={{backgroundColor: theme.accentSoft, color: theme.textMain}}
-                    >
-                      السؤال {i + 1}
-                    </div>
-                    <EditableField
-                      value={qa.question}
-                      onChange={(v) => updateQA(i, 'question', v)}
-                      multiline
-                      readOnly={readOnly}
-                      className="text-sm font-bold leading-relaxed sm:text-base"
-                      style={{color: theme.textMain}}
-                    />
-                  </div>
-                  {(showAnswers || !readOnly) && (
-                    <div
-                      className="rounded-xl p-2.5 text-xs sm:text-sm"
-                      style={{backgroundColor: theme.slideBg}}
-                    >
-                      <span className="font-bold" style={{color: theme.primary}}>
-                        الإجابة:{' '}
-                      </span>
-                      <EditableField
-                        value={qa.answer}
-                        onChange={(v) => updateQA(i, 'answer', v)}
-                        multiline
-                        readOnly={readOnly}
-                        className="text-xs sm:text-sm"
-                        style={{color: theme.textMuted}}
-                      />
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {(slide.kind === 'summary' || slide.kind === 'custom') && (
-          <div className="space-y-4">
-            <div>
-              <EditableField
-                value={slide.title}
-                onChange={(v) => updateField('title', v)}
-                readOnly={readOnly}
-                className="font-display text-2xl font-bold sm:text-3xl"
-                style={{color: theme.primary}}
-              />
-              {slide.subtitle !== undefined && (
-                <EditableField
-                  value={slide.subtitle}
-                  onChange={(v) => updateField('subtitle', v)}
-                  multiline
-                  readOnly={readOnly}
-                  className="mt-1.5 text-sm leading-relaxed sm:text-base"
-                  style={{color: theme.textMuted}}
-                />
-              )}
-            </div>
-
-            {slide.body && (
-              <div
-                className="rounded-2xl border p-4"
-                style={{backgroundColor: theme.cardBg, borderColor: theme.cardBorder}}
-              >
-                <EditableField
-                  value={slide.body}
-                  onChange={(v) => updateField('body', v)}
-                  multiline
-                  readOnly={readOnly}
-                  className="text-sm leading-relaxed sm:text-base"
-                  style={{color: theme.textMain}}
-                />
-              </div>
-            )}
-
-            <div className="space-y-2.5">
-              {slide.bullets.map((pt, i) => (
-                <div
-                  key={i}
-                  className="flex items-start gap-3 rounded-xl border p-3.5"
-                  style={{backgroundColor: theme.cardBg, borderColor: theme.cardBorder}}
-                >
-                  <span
-                    className="tabular-nums-ar flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold"
-                    style={{backgroundColor: theme.accentSoft, color: theme.textMain}}
-                  >
-                    {i + 1}
-                  </span>
-                  <div className="flex-1">
-                    <EditableField
-                      value={pt}
-                      onChange={(v) => updateBullet(i, v)}
-                      multiline
-                      readOnly={readOnly}
-                      className="text-sm font-medium leading-relaxed sm:text-base"
-                      style={{color: theme.textMain}}
-                    />
-                  </div>
-                  {!readOnly && slide.bullets.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => removeBullet(i)}
-                      aria-label="حذف النقطة"
-                      className="rounded-lg p-1 text-red-600 hover:bg-red-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              ))}
-              {!readOnly && (
+              {!readOnly && slide.kind === 'custom' && (
                 <button
                   type="button"
                   onClick={addBullet}
@@ -862,20 +532,18 @@ const SlideCanvas: React.FC<SlideCanvasProps> = ({
                 </button>
               )}
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Footer Strip */}
-        <div
-          className="mt-6 flex items-center justify-between border-t pt-3 text-xs"
-          style={{borderColor: theme.cardBorder, color: theme.textMuted}}
-        >
-          <span>{readOnly ? 'وضع العرض للطلاب' : 'اضغط على أي نص داخل الشريحة لتعديله مباشرة'}</span>
-          <span className="font-semibold" style={{color: theme.primary}}>
-            قالب {theme.name}
-          </span>
-        </div>
-      </div>
+          {/* Footer Strip */}
+          <div
+            className="mt-6 flex items-center justify-between border-t pt-3 text-xs font-semibold"
+            style={{borderColor: theme.cardBorder, color: theme.textMuted}}
+          >
+            <span>{readOnly ? 'وضع العرض التفاعلي للطلاب' : 'اضغط على أي نص لتعديله مباشرة'}</span>
+            <span style={{color: theme.primary}}>قالب {theme.name}</span>
+          </div>
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 };
@@ -895,7 +563,6 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
   exportMessage,
 }) => {
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [showAnswers, setShowAnswers] = useState(true);
 
   const safeIndex = Math.min(Math.max(activeSlideIndex, 0), Math.max(slides.length - 1, 0));
   const currentSlide = slides[safeIndex];
@@ -905,7 +572,8 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
     if (!isFullscreen) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setIsFullscreen(false);
-      if (e.key === 'ArrowLeft' && safeIndex < slides.length - 1) {
+      if ((e.key === 'ArrowLeft' || e.key === ' ') && safeIndex < slides.length - 1) {
+        e.preventDefault();
         onSelectSlide(safeIndex + 1);
       }
       if (e.key === 'ArrowRight' && safeIndex > 0) {
@@ -1014,17 +682,6 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {(currentSlide.kind === 'assessment' || currentSlide.kind === 'warmup') && (
-            <button
-              type="button"
-              onClick={() => setShowAnswers((v) => !v)}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
-            >
-              {showAnswers ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              {showAnswers ? 'إخفاء الإجابات أثناء العرض' : 'إظهار الإجابات'}
-            </button>
-          )}
-
           <button
             type="button"
             onClick={onAddSlide}
@@ -1099,13 +756,12 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
       {/* Active Editable Slide Stage */}
       <div className="mt-5">
         <SlideCanvas
-          key={currentSlide.id}
           slide={currentSlide}
           slideIndex={safeIndex}
           totalSlides={slides.length}
           theme={theme}
-          showAnswers={true}
           onChangeSlide={(updated) => onUpdateSlide(safeIndex, updated)}
+          onRevealAnswer={() => onSelectSlide(Math.min(slides.length - 1, safeIndex + 1))}
         />
       </div>
 
@@ -1115,6 +771,14 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
         <div className="flex gap-3 overflow-x-auto pb-2">
           {slides.map((s, idx) => {
             const isSelected = idx === safeIndex;
+            const kindTag =
+              s.kind === 'question'
+                ? s.questionBadge || 'سؤال'
+                : s.kind === 'answer'
+                  ? s.questionBadge || 'إجابة'
+                  : s.imageDataUrl
+                    ? 'صورة'
+                    : '';
             return (
               <button
                 key={s.id}
@@ -1128,7 +792,11 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
               >
                 <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-500">
                   <span className="tabular-nums-ar">شريحة {idx + 1}</span>
-                  {s.imageDataUrl && <span className="text-teal-700">صورة</span>}
+                  {kindTag && (
+                    <span className={s.kind === 'answer' ? 'text-emerald-700' : 'text-teal-700'}>
+                      {kindTag}
+                    </span>
+                  )}
                 </div>
                 <div className="mt-1.5 line-clamp-2 text-xs font-bold text-slate-900">
                   {s.title || 'بدون عنوان'}
@@ -1172,26 +840,14 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
-              {(currentSlide.kind === 'assessment' || currentSlide.kind === 'warmup') && (
-                <button
-                  type="button"
-                  onClick={() => setShowAnswers((v) => !v)}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-bold text-slate-700"
-                >
-                  {showAnswers ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  {showAnswers ? 'إخفاء الإجابات' : 'إظهار الإجابات'}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setIsFullscreen(false)}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white"
-              >
-                <Minimize2 className="h-4 w-4" />
-                إنهاء العرض
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setIsFullscreen(false)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white"
+            >
+              <Minimize2 className="h-4 w-4" />
+              إنهاء العرض
+            </button>
           </div>
 
           <div className="mx-auto my-auto w-full max-w-5xl overflow-y-auto py-4">
@@ -1201,8 +857,8 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
               totalSlides={slides.length}
               theme={theme}
               readOnly
-              showAnswers={showAnswers}
               onChangeSlide={() => {}}
+              onRevealAnswer={() => onSelectSlide(Math.min(slides.length - 1, safeIndex + 1))}
             />
           </div>
         </div>

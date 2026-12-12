@@ -8,6 +8,7 @@ import {SlideDeckEditor} from './components/SlideDeckEditor';
 import {
   INITIAL_LESSON_STATE,
   INITIAL_WARMUP_PLAN,
+  type ActivityItem,
   type AssessmentQuestion,
   type ChatMessage,
   type GradeOption,
@@ -32,6 +33,7 @@ interface AnalyzeApiResponse {
   simplifiedExplanation: string;
   keyPoints: string[];
   pageAnalyses: PageAnalysis[];
+  activities: ActivityItem[];
   hookQuestion: string;
   warmup: WarmupPlan;
   assessmentQuestions: AssessmentQuestion[];
@@ -218,6 +220,7 @@ export default function App() {
         simplifiedExplanation: payload.simplifiedExplanation || '',
         keyPoints: payload.keyPoints || [],
         pageAnalyses: payload.pageAnalyses || [],
+        activities: Array.isArray(payload.activities) ? payload.activities : [],
         hookQuestion: nextWarmup.hookQuestion || payload.hookQuestion || '',
         warmup: nextWarmup,
         assessmentQuestions: payload.assessmentQuestions || [],
@@ -244,14 +247,6 @@ export default function App() {
   const handleGenerateSlides = () => {
     if (lesson.images.length === 0) {
       setGenerateError('ارفع صورة واحدة على الأقل');
-      return;
-    }
-
-    if (!lesson.warmup.preAssessmentQuestion.trim()) {
-      setGenerateError(
-        'التهيئة تتطلب وجود سؤال تقويم قبلي محدد. اضغط "حلّل الدرس بالذكاء الاصطناعي" أو أدخل سؤال التقويم القبلي في قسم التهيئة.',
-      );
-      detailsRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'});
       return;
     }
 

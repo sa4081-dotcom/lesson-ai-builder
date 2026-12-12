@@ -39,6 +39,7 @@ function normalizeStoredState(raw: unknown): LessonState {
         : {},
     keyPoints: Array.isArray(saved.keyPoints) ? saved.keyPoints : [],
     pageAnalyses: Array.isArray(saved.pageAnalyses) ? saved.pageAnalyses : [],
+    activities: Array.isArray(saved.activities) ? saved.activities : [],
     warmup: {
       ...INITIAL_WARMUP_PLAN,
       ...(saved.warmup && typeof saved.warmup === 'object' ? saved.warmup : {}),
