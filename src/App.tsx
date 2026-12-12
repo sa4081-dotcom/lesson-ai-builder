@@ -67,13 +67,13 @@ async function safeParseApiResponse<T>(
     };
   }
 
-  // Detect HTML responses (such as 404/500 pages from Vercel or static hosts)
+  // Detect HTML responses (such as 404/405/500 pages from GitHub Pages, Vercel, or static hosts)
   if (trimmed.startsWith('<') || (!contentType.includes('application/json') && trimmed.includes('<!DOCTYPE'))) {
-    if (response.status === 404) {
+    if (response.status === 404 || response.status === 405) {
       return {
         data: null,
         error:
-          'خدمة الذكاء الاصطناعي الخلفية غير متصلة على هذا الرابط (404). تأكد من إعداد GEMINI_API_KEY على الاستضافة أو استخدام الرابط الأصلي في AI Studio.',
+          'خدمة الذكاء الاصطناعي الخلفية غير متوفرة على الاستضافة الثابتة (GitHub Pages). يمكنك رفع الصور وإدخال البيانات وتصميم العرض وتصديره بصيغة PPTX مباشرة، أو تشغيل التطبيق عبر Vercel / AI Studio لتفعيل التحليل التلقائي.',
       };
     }
     return {

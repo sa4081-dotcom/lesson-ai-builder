@@ -1,10 +1,56 @@
-import {INITIAL_LESSON_STATE, type LessonState} from '../types/lesson';
+import {
+  INITIAL_LESSON_STATE,
+  INITIAL_WARMUP_PLAN,
+  type LessonState,
+} from '../types/lesson';
 
 const DB_NAME = 'lesson-designer-db';
 const DB_VERSION = 1;
 const STORE_NAME = 'lesson-state';
 const KEY_NAME = 'current-lesson';
 const FALLBACK_LS_KEY = 'lesson-designer-fallback-v1';
+
+function normalizeStoredState(raw: unknown): LessonState {
+  if (!raw || typeof raw !== 'object') {
+    return INITIAL_LESSON_STATE;
+  }
+  const saved = raw as Partial<LessonState>;
+  return {
+    ...INITIAL_LESSON_STATE,
+    ...saved,
+    lessonTitle: typeof saved.lessonTitle === 'string' ? saved.lessonTitle : INITIAL_LESSON_STATE.lessonTitle,
+    subject: typeof saved.subject === 'string' && saved.subject ? saved.subject : INITIAL_LESSON_STATE.subject,
+    grade: typeof saved.grade === 'string' && saved.grade ? saved.grade : INITIAL_LESSON_STATE.grade,
+    duration: typeof saved.duration === 'string' ? saved.duration : INITIAL_LESSON_STATE.duration,
+    simplifiedExplanation:
+      typeof saved.simplifiedExplanation === 'string' ? saved.simplifiedExplanation : '',
+    hookQuestion: typeof saved.hookQuestion === 'string' ? saved.hookQuestion : '',
+    closingSummary: typeof saved.closingSummary === 'string' ? saved.closingSummary : '',
+    hasAnalyzed: Boolean(saved.hasAnalyzed),
+    images: Array.isArray(saved.images) ? saved.images : [],
+    objectives:
+      Array.isArray(saved.objectives) && saved.objectives.length > 0
+        ? saved.objectives
+        : [...INITIAL_LESSON_STATE.objectives],
+    selectedStrategies: Array.isArray(saved.selectedStrategies) ? saved.selectedStrategies : [],
+    strategyReasons:
+      saved.strategyReasons && typeof saved.strategyReasons === 'object'
+        ? saved.strategyReasons
+        : {},
+    keyPoints: Array.isArray(saved.keyPoints) ? saved.keyPoints : [],
+    pageAnalyses: Array.isArray(saved.pageAnalyses) ? saved.pageAnalyses : [],
+    warmup: {
+      ...INITIAL_WARMUP_PLAN,
+      ...(saved.warmup && typeof saved.warmup === 'object' ? saved.warmup : {}),
+    },
+    assessmentQuestions: Array.isArray(saved.assessmentQuestions)
+      ? saved.assessmentQuestions
+      : [],
+    slides: Array.isArray(saved.slides) ? saved.slides : [],
+    activeSlideIndex: typeof saved.activeSlideIndex === 'number' ? saved.activeSlideIndex : 0,
+    chatMessages: Array.isArray(saved.chatMessages) ? saved.chatMessages : [],
+  };
+}
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -32,11 +78,7 @@ export async function loadLessonState(): Promise<LessonState> {
       const store = tx.objectStore(STORE_NAME);
       const req = store.get(KEY_NAME);
       req.onsuccess = () => {
-        if (req.result && typeof req.result === 'object') {
-          resolve({...INITIAL_LESSON_STATE, ...(req.result as Partial<LessonState>)});
-        } else {
-          resolve(INITIAL_LESSON_STATE);
-        }
+        resolve(normalizeStoredState(req.result));
       };
       req.onerror = () => resolve(INITIAL_LESSON_STATE);
     });
@@ -44,7 +86,7 @@ export async function loadLessonState(): Promise<LessonState> {
     try {
       const raw = localStorage.getItem(FALLBACK_LS_KEY);
       if (raw) {
-        return {...INITIAL_LESSON_STATE, ...(JSON.parse(raw) as Partial<LessonState>)};
+        return normalizeStoredState(JSON.parse(raw));
       }
     } catch {
       // Ignore storage fallback error
