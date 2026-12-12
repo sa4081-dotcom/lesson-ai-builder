@@ -1,0 +1,6 @@
+{
+  "name": "مصمم الدروس - من صور إلى بوربوينت",
+  "description": "تطبيق ذكي للمعلمين يحلل صور صفحات الدرس بالذكاء الاصطناعي ويصمم عرض بوربوينت تعليمي متكامل جاهز للتصدير بصيغة PPTX.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
