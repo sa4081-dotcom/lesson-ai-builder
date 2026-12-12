@@ -205,6 +205,9 @@ export const LessonDetailsForm: React.FC<LessonDetailsFormProps> = ({
                 {subj}
               </option>
             ))}
+            {lesson.subject && !SUBJECTS.includes(lesson.subject as (typeof SUBJECTS)[number]) && (
+              <option value={lesson.subject}>{lesson.subject}</option>
+            )}
           </select>
         </div>
 
@@ -225,6 +228,9 @@ export const LessonDetailsForm: React.FC<LessonDetailsFormProps> = ({
                 {g}
               </option>
             ))}
+            {lesson.grade && !GRADES.includes(lesson.grade as (typeof GRADES)[number]) && (
+              <option value={lesson.grade}>{lesson.grade}</option>
+            )}
           </select>
         </div>
 
@@ -321,29 +327,37 @@ export const LessonDetailsForm: React.FC<LessonDetailsFormProps> = ({
           يختار الذكاء الاصطناعي الأنسب تلقائياً بعد التحليل، ويمكنك تفعيل أو إلغاء أي استراتيجية.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
-          {STRATEGIES.map((strategy) => {
-            const active = lesson.selectedStrategies.includes(strategy);
-            const isRecommended = Boolean(lesson.strategyReasons[strategy]);
-            return (
-              <button
-                key={strategy}
-                type="button"
-                onClick={() => toggleStrategy(strategy)}
-                aria-pressed={active}
-                className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors whitespace-nowrap ${
-                  active
-                    ? 'border-teal-700 bg-teal-700 text-white'
-                    : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
-                }`}
-              >
-                {active && <Check className="h-4 w-4 shrink-0" />}
-                <span>{strategy}</span>
-                {isRecommended && !active && (
-                  <span className="text-xs font-normal text-orange-700">(مقترحة)</span>
-                )}
-              </button>
-            );
-          })}
+          {Array.from(
+            new Set([
+              ...STRATEGIES,
+              ...lesson.selectedStrategies,
+              ...Object.keys(lesson.strategyReasons),
+            ]),
+          )
+            .filter(Boolean)
+            .map((strategy) => {
+              const active = lesson.selectedStrategies.includes(strategy);
+              const isRecommended = Boolean(lesson.strategyReasons[strategy]);
+              return (
+                <button
+                  key={strategy}
+                  type="button"
+                  onClick={() => toggleStrategy(strategy)}
+                  aria-pressed={active}
+                  className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors whitespace-nowrap ${
+                    active
+                      ? 'border-teal-700 bg-teal-700 text-white'
+                      : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                  }`}
+                >
+                  {active && <Check className="h-4 w-4 shrink-0" />}
+                  <span>{strategy}</span>
+                  {isRecommended && !active && (
+                    <span className="text-xs font-normal text-orange-700">(مقترحة)</span>
+                  )}
+                </button>
+              );
+            })}
         </div>
 
         {recommendedEntries.length > 0 && (

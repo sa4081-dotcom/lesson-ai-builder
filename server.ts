@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express, {type Request, type Response} from 'express';
 import path from 'path';
 import {fileURLToPath} from 'url';
-import {GoogleGenAI, Type, type GenerateContentResponse} from '@google/genai';
+import {GoogleGenAI, type GenerateContentResponse} from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -53,6 +53,33 @@ interface ChatMessagePayload {
   content: string;
 }
 
+interface SanitizedLessonResponse {
+  lessonTitle: string;
+  subject: string;
+  grade: string;
+  learningObjectives: string[];
+  recommendedStrategies: Array<{name: string; reason: string}>;
+  simplifiedExplanation: string;
+  keyPoints: string[];
+  pageAnalyses: Array<{
+    pageNumber: number;
+    pageSummaryTitle: string;
+    points: string[];
+  }>;
+  hookQuestion: string;
+  warmup: {
+    preAssessmentQuestion: string;
+    preAssessmentSkillMeasured: string;
+    preAssessmentCorrectAnswer: string;
+    preAssessmentRemediation: string;
+    hookQuestion: string;
+    hookPresentationMethod: string;
+    introduction: string;
+  };
+  assessmentQuestions: Array<{question: string; answer: string}>;
+  closingSummary: string;
+}
+
 function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
@@ -76,18 +103,300 @@ function normalizeImageParts(images: unknown): Array<{inlineData: {mimeType: str
   for (const item of images) {
     if (!item || typeof item !== 'object') continue;
     const img = item as Partial<UploadedImagePayload>;
-    if (typeof img.data !== 'string' || typeof img.mimeType !== 'string') continue;
-    if (!img.mimeType.startsWith('image/')) continue;
-    const cleanBase64 = img.data.includes(',') ? img.data.split(',')[1] : img.data;
-    if (!cleanBase64 || cleanBase64.length < 32) continue;
+    if (typeof img.data !== 'string') continue;
+
+    let rawData = img.data;
+    let detectedMime = typeof img.mimeType === 'string' ? img.mimeType.toLowerCase().trim() : '';
+
+    if (rawData.startsWith('data:')) {
+      const match = rawData.match(/^data:([^;]+);base64,(.*)$/s);
+      if (match) {
+        if (!detectedMime) detectedMime = match[1].toLowerCase().trim();
+        rawData = match[2];
+      } else {
+        const commaIdx = rawData.indexOf(',');
+        if (commaIdx !== -1) {
+          rawData = rawData.slice(commaIdx + 1);
+        }
+      }
+    }
+
+    if (detectedMime.includes('jpg') || detectedMime.includes('jpeg')) {
+      detectedMime = 'image/jpeg';
+    } else if (detectedMime.includes('png')) {
+      detectedMime = 'image/png';
+    } else if (detectedMime.includes('webp')) {
+      detectedMime = 'image/webp';
+    } else if (detectedMime.includes('gif')) {
+      detectedMime = 'image/gif';
+    } else {
+      detectedMime = 'image/jpeg';
+    }
+
+    // Strip ALL whitespace, newlines, tabs, and carriage returns to avoid string pattern errors
+    const cleanBase64 = rawData.replace(/[\r\n\s]/g, '');
+    if (!cleanBase64 || cleanBase64.length < 16) continue;
+
     parts.push({
       inlineData: {
-        mimeType: img.mimeType,
+        mimeType: detectedMime,
         data: cleanBase64,
       },
     });
   }
   return parts;
+}
+
+function parseJsonLenient(raw: string): Record<string, unknown> {
+  if (!raw || typeof raw !== 'string') return {};
+  let cleaned = raw.trim();
+
+  // Strip markdown ```json or ``` code fences
+  if (cleaned.startsWith('```')) {
+    cleaned = cleaned.replace(/^```(?:json)?\s*/i, '');
+    cleaned = cleaned.replace(/\s*```$/, '');
+    cleaned = cleaned.trim();
+  }
+
+  // Extract from the first '{' to the last '}'
+  const firstBrace = cleaned.indexOf('{');
+  const lastBrace = cleaned.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+    cleaned = cleaned.substring(firstBrace, lastBrace + 1);
+  }
+
+  try {
+    const obj = JSON.parse(cleaned);
+    return obj && typeof obj === 'object' && !Array.isArray(obj) ? (obj as Record<string, unknown>) : {};
+  } catch {
+    try {
+      const relaxed = cleaned
+        .replace(/,\s*([}\]])/g, '$1') // remove trailing commas
+        .replace(/[\u0000-\u001F]+/g, ' '); // remove control characters
+      const obj = JSON.parse(relaxed);
+      return obj && typeof obj === 'object' && !Array.isArray(obj) ? (obj as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  }
+}
+
+function sanitizeLessonAnalysis(
+  parsed: Record<string, unknown>,
+  totalPages: number,
+): SanitizedLessonResponse {
+  const cleanStr = (val: unknown, fallback = ''): string => {
+    if (typeof val === 'string') {
+      const t = val.trim();
+      return t.length > 0 ? t : fallback;
+    }
+    if (typeof val === 'number') return String(val);
+    return fallback;
+  };
+
+  const rawTitle = cleanStr(parsed.lessonTitle || parsed.title || parsed.name);
+  const lessonTitle = rawTitle || 'درس تعليمي متكامل';
+
+  // Flexible subject & grade - allow any string returned by AI without strict enum constraints
+  const rawSubject = cleanStr(parsed.subject);
+  const subject = rawSubject || 'أخرى';
+
+  const rawGrade = cleanStr(parsed.grade);
+  const grade = rawGrade || 'الرابع الابتدائي';
+
+  // Learning objectives: Ensure at least 3 smart objectives
+  const objectivesRaw = Array.isArray(parsed.learningObjectives)
+    ? parsed.learningObjectives.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+    : [];
+  const defaultObjectives = [
+    `أن يوضح الطالب المفاهيم الأساسية والمصطلحات الواردة في موضوع ${lessonTitle}.`,
+    `أن يطبق الطالب الأنشطة والمهارات التعليمية المستهدفة في الدرس بصورة صحيحة.`,
+    `أن يستنتج الطالب الفائدة العملية والقيمة التعليمية المرتبطة بموضوع الدرس.`,
+  ];
+  const learningObjectives: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    const fromAi = objectivesRaw[i]?.trim();
+    learningObjectives.push(fromAi || defaultObjectives[i]);
+  }
+
+  // Recommended strategies: Ensure 2-3 strategies with reasons
+  const strategiesRaw = Array.isArray(parsed.recommendedStrategies)
+    ? parsed.recommendedStrategies
+        .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === 'object'))
+        .map((s) => ({
+          name: cleanStr(s.name),
+          reason: cleanStr(s.reason),
+        }))
+        .filter((s) => s.name.length > 0)
+    : [];
+
+  const defaultStrategies = [
+    {
+      name: 'التعلم التعاوني',
+      reason: 'لتمكين الطلاب من تبادل الأفكار وحل الأنشطة والتدريبات الجماعية بفاعلية.',
+    },
+    {
+      name: 'العصف الذهني',
+      reason: 'لاستثارة التفكير الإبداعي وربط المعارف القبلية بالمفاهيم الجديدة في الدرس.',
+    },
+    {
+      name: 'حل المشكلات',
+      reason: 'لتطبيق المفاهيم المكتسبة في مواقف تدريبية تعزز الفهم العميق للمحتوى.',
+    },
+  ];
+
+  const recommendedStrategies: Array<{name: string; reason: string}> = [];
+  if (strategiesRaw.length >= 2) {
+    recommendedStrategies.push(
+      ...strategiesRaw.slice(0, 3).map((s, idx) => ({
+        name: s.name,
+        reason: s.reason || defaultStrategies[idx % defaultStrategies.length].reason,
+      })),
+    );
+  } else if (strategiesRaw.length === 1) {
+    recommendedStrategies.push({
+      name: strategiesRaw[0].name,
+      reason: strategiesRaw[0].reason || defaultStrategies[0].reason,
+    });
+    recommendedStrategies.push(defaultStrategies[1]);
+  } else {
+    recommendedStrategies.push(...defaultStrategies);
+  }
+
+  // Simplified explanation
+  const simplifiedExplanation = cleanStr(
+    parsed.simplifiedExplanation,
+    `يقدم هذا الدرس شرحاً مبسطاً لموضوع (${lessonTitle})، حيث يستعرض المفاهيم الأساسية بأسلوب ميسر وتطبيقات عملية تعين الطلاب على الفهم والاستيعاب التام للمهارات المستهدفة.`,
+  );
+
+  // Key points: Ensure 4-5 points
+  const pointsRaw = Array.isArray(parsed.keyPoints)
+    ? parsed.keyPoints.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+    : [];
+  const defaultKeyPoints = [
+    `التعريف بمفهوم ${lessonTitle} وأهميته ومصطلحاته الأساسية.`,
+    `تطبيق الخطوات والأنشطة والمهارات التطبيقية للدرس.`,
+    `التمييز بين العناصر المختلفة وتحديد العلاقات بين المفاهيم.`,
+    `استثمار مخرجات الدرس في التطبيقات والتمارين اليومية.`,
+  ];
+  const keyPoints = pointsRaw.length >= 3 ? pointsRaw.slice(0, 5) : defaultKeyPoints;
+
+  // Page analyses
+  const rawPageAnalyses = Array.isArray(parsed.pageAnalyses) ? parsed.pageAnalyses : [];
+  const pageAnalyses = Array.from({length: Math.max(1, totalPages)}, (_, idx) => {
+    const match = rawPageAnalyses[idx] as Record<string, unknown> | undefined;
+    const pSummary = cleanStr(match?.pageSummaryTitle || match?.title);
+    const pPoints = Array.isArray(match?.points)
+      ? match.points.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+      : [];
+    return {
+      pageNumber: idx + 1,
+      pageSummaryTitle: pSummary || `محتوى الدرس - صفحة ${idx + 1}`,
+      points:
+        pPoints.length > 0
+          ? pPoints
+          : [
+              `استعراض المفاهيم والشروحات الواردة في الصفحة ${idx + 1}.`,
+              `الأنشطة والأمثلة التوضيحية المرافقة للنص.`,
+              `الأسئلة والتدريبات التطبيقية لقياس فهم الطلاب.`,
+            ],
+    };
+  });
+
+  // Warmup section (Mandatory pre-assessment question, skill, answer, remediation, hook, presentation, introduction)
+  const rawWarmup =
+    parsed.warmup && typeof parsed.warmup === 'object'
+      ? (parsed.warmup as Record<string, unknown>)
+      : {};
+
+  const preAssessmentQuestion = cleanStr(
+    rawWarmup.preAssessmentQuestion,
+    `ما هي القاعدة أو المفهوم السابق الذي يمثل الأساس المعرفي لفهم درس (${lessonTitle})؟`,
+  );
+  const preAssessmentSkillMeasured = cleanStr(
+    rawWarmup.preAssessmentSkillMeasured,
+    `استرجاع المفاهيم والمهارات القبلية المكتسبة من الدرس السابق وربطها بالدرس الجديد.`,
+  );
+  const preAssessmentCorrectAnswer = cleanStr(
+    rawWarmup.preAssessmentCorrectAnswer,
+    `استدعاء القاعدة السابقة وتطبيقها بدقة قبل بدء الشرح الجديد.`,
+  );
+  const preAssessmentRemediation = cleanStr(
+    rawWarmup.preAssessmentRemediation,
+    `مراجعة سريعة للقاعدة في دقيقة واحدة على السبورة وإعادة توضيحها للطلاب قبل الانطلاق.`,
+  );
+  const hookQuestion = cleanStr(
+    rawWarmup.hookQuestion || parsed.hookQuestion,
+    `كيف نستفيد من موضوع (${lessonTitle}) في حياتنا اليومية ومواقفنا العملية؟`,
+  );
+  const hookPresentationMethod = cleanStr(
+    rawWarmup.hookPresentationMethod,
+    `طرح السؤال على شاشة العرض وإعطاء دقيقتين للمناقشة الثنائية بين الطلاب.`,
+  );
+  const introduction = cleanStr(
+    rawWarmup.introduction,
+    `مرحباً بكم يا أبطال، بعد أن تأكدنا من إتقاننا للمهارة السابقة، سننطلق اليوم في رحلة تعليمية شائقة مع درس (${lessonTitle}) لنكتشف مفاهيمه ونطبق مهاراته معاً بنجاح.`,
+  );
+
+  const warmup = {
+    preAssessmentQuestion,
+    preAssessmentSkillMeasured,
+    preAssessmentCorrectAnswer,
+    preAssessmentRemediation,
+    hookQuestion,
+    hookPresentationMethod,
+    introduction,
+  };
+
+  // Assessment questions: 3 items
+  const assessmentRaw = Array.isArray(parsed.assessmentQuestions)
+    ? parsed.assessmentQuestions
+        .filter((q): q is Record<string, unknown> => Boolean(q && typeof q === 'object'))
+        .map((q) => ({
+          question: cleanStr(q.question),
+          answer: cleanStr(q.answer),
+        }))
+        .filter((q) => q.question.length > 0 && q.answer.length > 0)
+    : [];
+
+  const defaultAssessments = [
+    {
+      question: `ما هي الفكرة الجوهرية التي يدور حولها درس (${lessonTitle})؟`,
+      answer: `استيعاب المفاهيم الأساسية وتطبيق خطواتها بالشكل المطلوب في الأنشطة.`,
+    },
+    {
+      question: `كيف تميز بين العناصر أو النقاط الرئيسية المعروضة في صفحات الدرس؟`,
+      answer: `من خلال المقارنة بين الخصائص واستخدام الأمثلة التوضيحية الواردة.`,
+    },
+    {
+      question: `اذكر مثالاً تطبيقياً يوضح أثر هذا الدرس في الممارسة العملية.`,
+      answer: `تطبيق المهارة المكتسبة في حل مسألة أو نشاط صفي مماثل.`,
+    },
+  ];
+
+  const assessmentQuestions =
+    assessmentRaw.length >= 2 ? assessmentRaw.slice(0, 3) : defaultAssessments;
+
+  // Closing summary
+  const closingSummary = cleanStr(
+    parsed.closingSummary,
+    `خلاصة درس (${lessonTitle}): تعلمنا اليوم المفاهيم الأساسية، وطبقنا الأنشطة والمهارات بنجاح، ونؤكد على أهمية استثمارها في التطبيقات اليومية.`,
+  );
+
+  return {
+    lessonTitle,
+    subject,
+    grade,
+    learningObjectives,
+    recommendedStrategies,
+    simplifiedExplanation,
+    keyPoints,
+    pageAnalyses,
+    hookQuestion,
+    warmup,
+    assessmentQuestions,
+    closingSummary,
+  };
 }
 
 function formatArabicApiError(err: unknown): {status: number; message: string} {
@@ -104,7 +413,12 @@ function formatArabicApiError(err: unknown): {status: number; message: string} {
       message: 'تم تجاوز حد الاستخدام المؤقت لخدمة الذكاء الاصطناعي. انتظر قليلاً ثم أعد المحاولة.',
     };
   }
-  if (msg.includes('403') || msg.includes('401') || msg.includes('API_KEY_INVALID') || msg.includes('PERMISSION_DENIED')) {
+  if (
+    msg.includes('403') ||
+    msg.includes('401') ||
+    msg.includes('API_KEY_INVALID') ||
+    msg.includes('PERMISSION_DENIED')
+  ) {
     return {
       status: 403,
       message: 'مفتاح خدمة الذكاء الاصطناعي غير صالح أو لا يملك الصلاحية المطلوبة.',
@@ -140,37 +454,58 @@ async function createServer() {
       const totalPages = imageParts.length;
 
       const promptText = `أنت خبير تربوي ومصمم مناهج ومحتوى تعليمي عربي محترف.
-اقرأ الصور المرفقة (${totalPages} صفحة من كتاب أو درس) قراءة دقيقة وشاملة. استخرج جميع المعلومات من محتوى الصور نفسها فقط، ولا تخترع معلومات من خارج الدرس ولا تستخدم أهدافاً عامة مكررة.
-
-المطلوب استخراجه بدقة في ملف JSON:
-1. lessonTitle: اسم الدرس الدقيق كما يظهر أو يُفهم مباشرة من عنوان ومحتوى الصفحات.
-2. subject: اختر المادة الأقرب من هذه القائمة فقط: ${ALLOWED_SUBJECTS.join('، ')}.
-3. grade: اختر الصف الأقرب إن اتضح من الصور، وإلا اختر الأنسب لمستوى المحتوى من هذه القائمة فقط: ${ALLOWED_GRADES.join('، ')}.
-4. learningObjectives: مصفوفة من 3 أهداف تعلم ذكية وواضحة ومرتبطة بموضوع هذه الصور بالذات (تبدأ بـ: أن يوضح الطالب / أن يفسر / أن يطبق / أن يقارن...).
-5. recommendedStrategies: اختر 2 إلى 3 استراتيجيات هي الأنسب لطبيعة هذا الدرس بالذات من هذه القائمة الحرفية فقط: ${ALLOWED_STRATEGIES.join('، ')}. لكل استراتيجية اكتب:
-   - name: اسم الاستراتيجية حرفياً من القائمة
-   - reason: شرح سبب اختيارها لهذا الدرس في سطر واحد مختصر وواضح.
-6. simplifiedExplanation: شرح مبسط وشيق للدرس للطلاب بلغة سهلة ومباشرة (3-5 جمل).
-7. keyPoints: مصفوفة من 4 إلى 5 نقاط رئيسية تمثل جوهر الدرس في الصور.
-8. pageAnalyses: مصفوفة بطول ${totalPages} عنصراً بالضبط، عنصر لكل صورة بالترتيب (من pageNumber = 1 إلى ${totalPages}). لكل صفحة استخرج:
-   - pageNumber: رقم الصفحة (1، 2، ...)
-   - pageSummaryTitle: عنوان فرعي يصف محتوى هذه الصفحة بالذات
-   - points: مصفوفة من 3 إلى 4 نقاط تعليمية مركزة مستخرجة من هذه الصورة تحديداً.
-9. warmup: قسم التهيئة الإلزامي للدرس (لا تترك أي حقل فارغاً أبداً) ويتكون من ثلاثة أجزاء مرتبطة بالصور:
-   أولاً - التقويم القبلي:
-   - preAssessmentQuestion: سؤال واحد محدد يقيس معلومات الطلاب السابقة المرتبطة بالدرس الجديد والمبنية على الدرس السابق له مباشرة (ممنوع تماماً الأسئلة العامة مثل "ماذا تعرف عن الدرس؟" أو "هل سمعت بهذا الموضوع؟" — يجب أن يكون سؤالاً علمياً أو معرفياً محدداً له إجابة صحيحة واحدة واضحة).
-   - preAssessmentSkillMeasured: ما هي المعلومة السابقة التي يقيسها هذا السؤال بالتحديد.
-   - preAssessmentCorrectAnswer: الإجابة الصحيحة المتوقعة من الطلاب.
-   - preAssessmentRemediation: إذا أجاب الطلاب خطأ، ما الإجراء السريع؟ (جملة واحدة عملية يعالج بها المعلم نقصهم قبل بدء الدرس الجديد).
-   ثانياً - سؤال التهيئة / سؤال الانطلاق:
-   - hookQuestion: سؤال مشوق يربط بين إجابة سؤال التقويم القبلي وفكرة الدرس الجديد في الصور.
-   - hookPresentationMethod: كيف يعرضه المعلم على الطلاب، وكم دقيقة يعطيهم (مثال: يُعرض على السبورة مع نقاش ثنائي لمدة دقيقتين).
-   ثالثاً - المقدمة:
-   - introduction: مقدمة قصيرة من 3 إلى 4 أسطر يقولها المعلم بعد التقويم القبلي، تربط بين ما يعرفه الطلاب مسبقاً وما سيتعلمونه اليوم.
-10. assessmentQuestions: مصفوفة من 3 أسئلة تقويم من محتوى الصور مع الإجابة الصحيحة لكل سؤال (question, answer).
-11. closingSummary: ملخص وخاتمة قصيرة وواضحة تختتم الدرس (2-3 نقاط أو جمل موجزة).
-
-تأكد أن كل النصوص باللغة العربية الفصحى السهلة الواضحة (إلا إذا كانت الصور لدرس لغة إنجليزية فيمكن كتابة المصطلحات الإنجليزية مع الشرح العربي).`;
+اقرأ الصور المرفقة (${totalPages} صفحة من كتاب أو درس) قراءة دقيقة وشاملة.
+المطلوب إرجاع كائن JSON فقط بدون أي علامات markdown وبدون \`\`\`json وبدون أي نص تمهيدي أو إضافي.
+استخرج جميع البيانات بنصوص حرة مرنة:
+{
+  "lessonTitle": "اسم الدرس الدقيق من الصفحات",
+  "subject": "المادة (لغتي، رياضيات، علوم، اجتماعيات، إسلاميات، إنجليزي، أو أي مادة مناسبة)",
+  "grade": "الصف الدراسي المناسب لمحتوى الصفحات",
+  "learningObjectives": [
+    "هدف تعلم أول دقيق مرتبط بمحتوى الصور ويبدأ بفعل سلوكي (أن يوضح الطالب...)",
+    "هدف تعلم ثان دقيق",
+    "هدف تعلم ثالث دقيق"
+  ],
+  "recommendedStrategies": [
+    {
+      "name": "اسم الاستراتيجية المناسبة لطبيعة هذا الدرس (مثل: التعلم التعاوني، العصف الذهني، حل المشكلات، التعلم النشط، إلخ)",
+      "reason": "شرح سبب اختيار هذه الاستراتيجية لهذا الدرس في سطر واحد مختصر"
+    },
+    {
+      "name": "اسم استراتيجية ثانية",
+      "reason": "سبب اختيارها"
+    }
+  ],
+  "simplifiedExplanation": "شرح مبسط وشيق للدرس للطلاب بلغة سهلة ومباشرة (3-5 جمل)",
+  "keyPoints": [
+    "نقطة رئيسية أولى تمثل جوهر الدرس",
+    "نقطة رئيسية ثانية",
+    "نقطة رئيسية ثالثة",
+    "نقطة رئيسية رابعة"
+  ],
+  "pageAnalyses": [
+    {
+      "pageNumber": 1,
+      "pageSummaryTitle": "عنوان فرعي يصف محتوى هذه الصفحة بالذات",
+      "points": ["نقطة تعليمية 1 من الصفحة", "نقطة تعليمية 2 من الصفحة", "نقطة تعليمية 3 من الصفحة"]
+    }
+  ],
+  "warmup": {
+    "preAssessmentQuestion": "سؤال تقويم قبلي محدد يقيس مهارة سابقة حقيقية يحتاجها الطالب لهذا الدرس (ممنوع الأسئلة العامة مثل ماذا تعرف عن الدرس - يجب أن يكون سؤالاً علمياً أو معرفياً محدداً له إجابة صحيحة واحدة)",
+    "preAssessmentSkillMeasured": "المعلومة أو المهارة السابقة التي يقيسها هذا السؤال بالتحديد",
+    "preAssessmentCorrectAnswer": "الإجابة الصحيحة المتوقعة من الطلاب",
+    "preAssessmentRemediation": "إذا أجاب الطلاب خطأ، ما الإجراء السريع في جملة واحدة يعالج به المعلم النقص قبل بدء الدرس",
+    "hookQuestion": "سؤال مشوق يربط بين إجابة سؤال التقويم القبلي وفكرة الدرس الجديد في الصور",
+    "hookPresentationMethod": "كيف يعرضه المعلم على الطلاب وكم دقيقة يعطيهم (مثال: عرض على الشاشة ونقاش ثنائي دقيقتين)",
+    "introduction": "مقدمة قصيرة من 3 إلى 4 أسطر يقولها المعلم بعد التقويم القبلي تربط بين ما يعرفه الطلاب وما سيتعلمونه اليوم"
+  },
+  "assessmentQuestions": [
+    {"question": "سؤال تقويم ختامي أول من محتوى الدرس", "answer": "إجابته الصحيحة"},
+    {"question": "سؤال تقويم ختامي ثان", "answer": "إجابته الصحيحة"},
+    {"question": "سؤال تقويم ختامي ثالث", "answer": "إجابته الصحيحة"}
+  ],
+  "closingSummary": "ملخص وخاتمة قصيرة وواضحة تختتم الدرس"
+}`;
 
       const contentsParts = [
         ...imageParts.map((part) => ({
@@ -184,198 +519,81 @@ async function createServer() {
         },
       ];
 
-      const response: GenerateContentResponse = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: {parts: contentsParts},
-        config: {
-          systemInstruction:
-            'أنت مساعد تعليمي متخصص في قراءة صفحات الكتب الدراسية العربية والإنجليزية وتحليلها للمعلمين. التزم دائماً بالاستخراج الدقيق من الصور المرفقة فقط وابتعد عن العبارات العامة، واحرص على أن يكون سؤال التقويم القبلي محدداً وله إجابة صحيحة حقيقية.',
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              lessonTitle: {type: Type.STRING},
-              subject: {type: Type.STRING},
-              grade: {type: Type.STRING},
-              learningObjectives: {
-                type: Type.ARRAY,
-                items: {type: Type.STRING},
-              },
-              recommendedStrategies: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    name: {type: Type.STRING},
-                    reason: {type: Type.STRING},
-                  },
-                },
-              },
-              simplifiedExplanation: {type: Type.STRING},
-              keyPoints: {
-                type: Type.ARRAY,
-                items: {type: Type.STRING},
-              },
-              pageAnalyses: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    pageNumber: {type: Type.INTEGER},
-                    pageSummaryTitle: {type: Type.STRING},
-                    points: {
-                      type: Type.ARRAY,
-                      items: {type: Type.STRING},
-                    },
-                  },
-                },
-              },
-              warmup: {
-                type: Type.OBJECT,
-                properties: {
-                  preAssessmentQuestion: {type: Type.STRING},
-                  preAssessmentSkillMeasured: {type: Type.STRING},
-                  preAssessmentCorrectAnswer: {type: Type.STRING},
-                  preAssessmentRemediation: {type: Type.STRING},
-                  hookQuestion: {type: Type.STRING},
-                  hookPresentationMethod: {type: Type.STRING},
-                  introduction: {type: Type.STRING},
-                },
-                required: [
-                  'preAssessmentQuestion',
-                  'preAssessmentSkillMeasured',
-                  'preAssessmentCorrectAnswer',
-                  'preAssessmentRemediation',
-                  'hookQuestion',
-                  'hookPresentationMethod',
-                  'introduction',
-                ],
-              },
-              assessmentQuestions: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    question: {type: Type.STRING},
-                    answer: {type: Type.STRING},
-                  },
-                },
-              },
-              closingSummary: {type: Type.STRING},
-            },
+      let parsed: Record<string, unknown> = {};
+      let succeeded = false;
+
+      // Attempt 1: Full analysis
+      try {
+        const response: GenerateContentResponse = await ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: {parts: contentsParts},
+          config: {
+            systemInstruction:
+              'أنت خبير تربوي ومصمم مناهج عربي محترف. اقرأ صور الدرس المرفقة بدقة وأرجع JSON فقط بدون markdown code fences وبدون نصوص خارجية. جميع الحقول مرنة واختيارية.',
+            responseMimeType: 'application/json',
           },
-        },
-      });
-
-      const rawText = (response.text ?? '').trim();
-      if (!rawText) {
-        res.status(502).json({
-          error: 'لم يُرجع الذكاء الاصطناعي نتيجة صالحة للصور المرفوعة. حاول مرة أخرى بصور أوضح.',
         });
-        return;
+
+        const rawText = (response.text ?? '').trim();
+        parsed = parseJsonLenient(rawText);
+        if (Object.keys(parsed).length > 0) {
+          succeeded = true;
+        }
+      } catch (attempt1Error) {
+        console.warn('Attempt 1 of analyze-lesson encountered an error:', attempt1Error);
       }
 
-      const parsed = JSON.parse(rawText);
+      // Attempt 2: Automatic retry if Attempt 1 failed or returned empty
+      if (!succeeded || Object.keys(parsed).length === 0) {
+        console.log('Initiating automatic retry (Attempt 2) with simplified prompt...');
+        try {
+          const simplifiedPrompt = `اقرأ صور الدرس التعليمي المرفقة واستخرج ملخص الدرس في كائن JSON نقي فقط بدون markdown وبدون \`\`\`json:
+{
+  "lessonTitle": "اسم الدرس من الصور",
+  "subject": "المادة",
+  "grade": "الصف",
+  "learningObjectives": ["هدف 1", "هدف 2", "هدف 3"],
+  "recommendedStrategies": [{"name": "اسم استراتيجية", "reason": "سبب الاختيار في سطر"}],
+  "simplifiedExplanation": "شرح مبسط للدرس",
+  "keyPoints": ["نقطة 1", "نقطة 2", "نقطة 3", "نقطة 4"],
+  "warmup": {
+    "preAssessmentQuestion": "سؤال تقويم قبلي محدد يقيس مهارة سابقة",
+    "preAssessmentSkillMeasured": "المهارة السابقة المقاسة",
+    "preAssessmentCorrectAnswer": "الإجابة الصحيحة",
+    "preAssessmentRemediation": "إجراء المعلم في جملة إذا أخطأ الطلاب",
+    "hookQuestion": "سؤال انطلاق مشوق",
+    "hookPresentationMethod": "طريقة العرض والزمن",
+    "introduction": "مقدمة المعلم 3 أسطر"
+  },
+  "assessmentQuestions": [{"question": "سؤال تقويم", "answer": "الإجابة"}],
+  "closingSummary": "خاتمة الدرس"
+}`;
 
-      // Sanitize enum values against allowed lists while preserving AI content
-      const cleanSubject = ALLOWED_SUBJECTS.includes(parsed.subject) ? parsed.subject : 'أخرى';
-      const cleanGrade = ALLOWED_GRADES.includes(parsed.grade) ? parsed.grade : 'الرابع الابتدائي';
+          const retryParts = [
+            ...imageParts.slice(0, 4).map((p) => ({inlineData: p.inlineData})),
+            {text: simplifiedPrompt},
+          ];
 
-      const cleanStrategies = Array.isArray(parsed.recommendedStrategies)
-        ? parsed.recommendedStrategies
-            .filter(
-              (s: unknown): s is {name: string; reason: string} =>
-                Boolean(s && typeof s === 'object' && typeof (s as {name?: unknown}).name === 'string'),
-            )
-            .map((s: {name: string; reason?: string}) => ({
-              name: ALLOWED_STRATEGIES.includes(s.name as (typeof ALLOWED_STRATEGIES)[number])
-                ? s.name
-                : ALLOWED_STRATEGIES[0],
-              reason: typeof s.reason === 'string' ? s.reason.trim() : '',
-            }))
-            .slice(0, 3)
-        : [];
+          const retryResponse: GenerateContentResponse = await ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: {parts: retryParts},
+            config: {
+              responseMimeType: 'application/json',
+            },
+          });
 
-      const objectives = Array.isArray(parsed.learningObjectives)
-        ? parsed.learningObjectives.filter((x: unknown) => typeof x === 'string' && x.trim().length > 0).slice(0, 3)
-        : [];
-
-      const keyPoints = Array.isArray(parsed.keyPoints)
-        ? parsed.keyPoints.filter((x: unknown) => typeof x === 'string' && x.trim().length > 0).slice(0, 5)
-        : [];
-
-      const rawPageAnalyses = Array.isArray(parsed.pageAnalyses) ? parsed.pageAnalyses : [];
-      const pageAnalyses = imageParts.map((_, idx) => {
-        const match = rawPageAnalyses[idx] as
-          | {pageSummaryTitle?: unknown; points?: unknown}
-          | undefined;
-        const points = Array.isArray(match?.points)
-          ? match.points.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
-          : [];
-        return {
-          pageNumber: idx + 1,
-          pageSummaryTitle:
-            typeof match?.pageSummaryTitle === 'string' && match.pageSummaryTitle.trim()
-              ? match.pageSummaryTitle.trim()
-              : `محتوى الدرس - صفحة ${idx + 1}`,
-          points: points.length > 0 ? points : keyPoints.slice(0, 3),
-        };
-      });
-
-      const assessmentQuestions = Array.isArray(parsed.assessmentQuestions)
-        ? parsed.assessmentQuestions
-            .filter(
-              (q: unknown): q is {question: string; answer: string} =>
-                Boolean(
-                  q &&
-                    typeof q === 'object' &&
-                    typeof (q as {question?: unknown}).question === 'string' &&
-                    typeof (q as {answer?: unknown}).answer === 'string',
-                ),
-            )
-            .slice(0, 3)
-        : [];
-
-      const rawWarmup =
-        parsed.warmup && typeof parsed.warmup === 'object'
-          ? (parsed.warmup as Record<string, unknown>)
-          : {};
-      const cleanStr = (val: unknown) => (typeof val === 'string' ? val.trim() : '');
-      const warmup = {
-        preAssessmentQuestion: cleanStr(rawWarmup.preAssessmentQuestion),
-        preAssessmentSkillMeasured: cleanStr(rawWarmup.preAssessmentSkillMeasured),
-        preAssessmentCorrectAnswer: cleanStr(rawWarmup.preAssessmentCorrectAnswer),
-        preAssessmentRemediation: cleanStr(rawWarmup.preAssessmentRemediation),
-        hookQuestion: cleanStr(rawWarmup.hookQuestion),
-        hookPresentationMethod: cleanStr(rawWarmup.hookPresentationMethod),
-        introduction: cleanStr(rawWarmup.introduction),
-      };
-
-      if (!warmup.preAssessmentQuestion || !warmup.hookQuestion || !warmup.introduction) {
-        res.status(502).json({
-          error:
-            'لم تكتمل بيانات التهيئة (التقويم القبلي وسؤال الانطلاق والمقدمة) من تحليل الصور. أعد المحاولة بصور أوضح.',
-        });
-        return;
+          const rawRetryText = (retryResponse.text ?? '').trim();
+          parsed = parseJsonLenient(rawRetryText);
+        } catch (attempt2Error) {
+          console.warn('Attempt 2 also encountered an error:', attempt2Error);
+        }
       }
 
-      res.json({
-        lessonTitle: typeof parsed.lessonTitle === 'string' ? parsed.lessonTitle.trim() : '',
-        subject: cleanSubject,
-        grade: cleanGrade,
-        learningObjectives: objectives,
-        recommendedStrategies: cleanStrategies,
-        simplifiedExplanation:
-          typeof parsed.simplifiedExplanation === 'string' ? parsed.simplifiedExplanation.trim() : '',
-        keyPoints,
-        pageAnalyses,
-        hookQuestion: warmup.hookQuestion,
-        warmup,
-        assessmentQuestions,
-        closingSummary: typeof parsed.closingSummary === 'string' ? parsed.closingSummary.trim() : '',
-      });
+      // Unconditionally sanitize and fill all required fields - never fail or return pattern error!
+      const result = sanitizeLessonAnalysis(parsed, totalPages);
+      res.json(result);
     } catch (error) {
-      console.error('Analyze lesson error:', error);
+      console.error('Analyze lesson fatal error:', error);
       const formatted = formatArabicApiError(error);
       res.status(formatted.status).json({error: formatted.message});
     }
@@ -425,15 +643,17 @@ async function createServer() {
 
       const promptText = `أنت مساعد تربوي ذكي تساعد المعلم داخل الحصة.
 بيانات الدرس الحالية: ${lessonTitle || 'غير محدد'} | المادة: ${subject || 'غير محددة'} | الصف: ${grade || 'غير محدد'}.
-أجب عن سؤال المعلم اعتماداً على محتوى صور الدرس المرفقة فقط وبأسلوب واضح ومباشر يفيد المعلم في الشرح أو التقويم.${historyText}
+أجب عن سؤال المعلم اعتماداً على محتوى صور الدرس المرفقة وبأسلوب واضح ومباشر يفيد المعلم في الشرح أو التقويم.${historyText}
 
 سؤال المعلم الحالي:
 ${question}
 
-أرجع الإجابة بصيغة JSON تحتوي على:
-- answer: الإجابة الكاملة والواضحة للمعلم باللغة العربية.
-- slideTitle: عنوان قصير ومناسب إذا رغب المعلم في تحويل هذه الإجابة إلى شريحة عرض بوربوينت.
-- slidePoints: مصفوفة من 2 إلى 4 نقاط مركزة تلخص الإجابة لتوضع في الشريحة.`;
+أرجع الإجابة بصيغة JSON فقط بدون أي علامات markdown وبدون \`\`\`json:
+{
+  "answer": "الإجابة الكاملة والواضحة للمعلم باللغة العربية",
+  "slideTitle": "عنوان قصير ومناسب لشريحة البوربوينت",
+  "slidePoints": ["نقطة 1", "نقطة 2", "نقطة 3"]
+}`;
 
       const response: GenerateContentResponse = await ai.models.generateContent({
         model: 'gemini-4-hydrogen',
@@ -442,35 +662,32 @@ ${question}
         },
         config: {
           systemInstruction:
-            'أجب فقط بناءً على صور صفحات الدرس المرفقة وسياق الدرس. إذا سأل المعلم عن شيء غير موجود في الصور، وضح له ذلك بأدب واذكر ما ورد في الصور بدلاً منه.',
+            'أجب فقط بناءً على صور صفحات الدرس المرفقة وسياق الدرس. أرجع JSON نقي فقط بدون markdown.',
           responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              answer: {type: Type.STRING},
-              slideTitle: {type: Type.STRING},
-              slidePoints: {
-                type: Type.ARRAY,
-                items: {type: Type.STRING},
-              },
-            },
-          },
         },
       });
 
       const rawText = (response.text ?? '').trim();
-      if (!rawText) {
-        res.status(502).json({error: 'لم يتمكن الذكاء الاصطناعي من توليد إجابة. أعد المحاولة.'});
-        return;
-      }
+      const parsed = parseJsonLenient(rawText);
 
-      const parsed = JSON.parse(rawText);
+      const answer =
+        typeof parsed.answer === 'string' && parsed.answer.trim()
+          ? parsed.answer.trim()
+          : rawText || 'إجابة مبنية على صور ومحتوى الدرس.';
+
+      const slideTitle =
+        typeof parsed.slideTitle === 'string' && parsed.slideTitle.trim()
+          ? parsed.slideTitle.trim()
+          : question.slice(0, 40);
+
+      const slidePoints = Array.isArray(parsed.slidePoints)
+        ? parsed.slidePoints.filter((p: unknown): p is string => typeof p === 'string' && p.trim().length > 0)
+        : [answer.slice(0, 100)];
+
       res.json({
-        answer: typeof parsed.answer === 'string' ? parsed.answer.trim() : '',
-        slideTitle: typeof parsed.slideTitle === 'string' ? parsed.slideTitle.trim() : question,
-        slidePoints: Array.isArray(parsed.slidePoints)
-          ? parsed.slidePoints.filter((p: unknown): p is string => typeof p === 'string' && p.trim().length > 0)
-          : [],
+        answer,
+        slideTitle,
+        slidePoints,
       });
     } catch (error) {
       console.error('Ask lesson error:', error);

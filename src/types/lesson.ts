@@ -8,7 +8,7 @@ export const SUBJECTS = [
   'أخرى',
 ] as const;
 
-export type SubjectOption = (typeof SUBJECTS)[number];
+export type SubjectOption = (typeof SUBJECTS)[number] | (string & {});
 
 export const GRADES = [
   'الأول الابتدائي',
@@ -25,7 +25,7 @@ export const GRADES = [
   'الثالث الثانوي',
 ] as const;
 
-export type GradeOption = (typeof GRADES)[number];
+export type GradeOption = (typeof GRADES)[number] | (string & {});
 
 export const STRATEGIES = [
   'التعلم النشط',
@@ -38,7 +38,7 @@ export const STRATEGIES = [
   'المحاكاة',
 ] as const;
 
-export type StrategyOption = (typeof STRATEGIES)[number];
+export type StrategyOption = (typeof STRATEGIES)[number] | (string & {});
 
 export type TemplateId = 'noor' | 'ishraq' | 'waha';
 
