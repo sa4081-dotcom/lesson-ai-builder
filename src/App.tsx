@@ -47,6 +47,58 @@ function getApiUrl(endpoint: string): string {
   return `${cleanBase}${endpoint}`;
 }
 
+async function safeParseApiResponse<T>(
+  response: Response,
+  actionName = 'التحليل',
+): Promise<{data: T | null; error: string | null}> {
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+  let text = '';
+  try {
+    text = await response.text();
+  } catch {
+    return {data: null, error: 'تعذر قراءة الرد من الخادم.'};
+  }
+
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return {
+      data: null,
+      error: response.ok ? null : `لم يستجب الخادم بأي محتوى (${response.status})`,
+    };
+  }
+
+  // Detect HTML responses (such as 404/500 pages from Vercel or static hosts)
+  if (trimmed.startsWith('<') || (!contentType.includes('application/json') && trimmed.includes('<!DOCTYPE'))) {
+    if (response.status === 404) {
+      return {
+        data: null,
+        error:
+          'خدمة الذكاء الاصطناعي الخلفية غير متصلة على هذا الرابط (404). تأكد من إعداد GEMINI_API_KEY على الاستضافة أو استخدام الرابط الأصلي في AI Studio.',
+      };
+    }
+    return {
+      data: null,
+      error: `استجاب الخادم بصفحة غير متوقعة (${response.status}). حاول مرة أخرى.`,
+    };
+  }
+
+  try {
+    const json = JSON.parse(trimmed) as T & {error?: string};
+    if (!response.ok) {
+      return {
+        data: null,
+        error: json?.error || `فشل ${actionName} (${response.status}). أعد المحاولة.`,
+      };
+    }
+    return {data: json, error: null};
+  } catch {
+    return {
+      data: null,
+      error: `تعذر قراءة بيانات ${actionName} من الخادم. تأكد من وضوح الصور وأعد المحاولة.`,
+    };
+  }
+}
+
 export default function App() {
   const [lesson, setLesson] = useState<LessonState>(INITIAL_LESSON_STATE);
   const [isHydrated, setIsHydrated] = useState(false);
@@ -130,16 +182,14 @@ export default function App() {
         }),
       });
 
-      if (!response.ok && response.status === 404 && window.location.hostname.includes('github.io')) {
-        throw new Error(
-          'GitHub Pages مستضاف كصفحة ثابتة (Frontend فقط). للتحليل التلقائي بالذكاء الاصطناعي، يرجى تشغيل الخادم الخلفي أو استخدام الرابط الأصلي في AI Studio.',
-        );
+      const parsedRes = await safeParseApiResponse<AnalyzeApiResponse>(
+        response,
+        'تحليل الدرس',
+      );
+      if (parsedRes.error || !parsedRes.data) {
+        throw new Error(parsedRes.error || 'تعذر تحليل الدرس. حاول مرة أخرى.');
       }
-
-      const payload = (await response.json()) as AnalyzeApiResponse & {error?: string};
-      if (!response.ok) {
-        throw new Error(payload.error || 'تعذر تحليل الدرس. حاول مرة أخرى.');
-      }
+      const payload = parsedRes.data;
 
       const nextObjectives = [...(payload.learningObjectives || [])];
       while (nextObjectives.length < 3) nextObjectives.push('');
@@ -177,10 +227,14 @@ export default function App() {
 
       detailsRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'});
     } catch (err) {
-      const msg =
+      const rawMsg =
         err instanceof Error
           ? err.message
           : 'حدث خطأ أثناء الاتصال بخدمة الذكاء الاصطناعي. حاول مرة أخرى.';
+      const msg =
+        rawMsg.toLowerCase().includes('not match') || rawMsg.toLowerCase().includes('syntaxerror')
+          ? 'تعذر قراءة الرد من خدمة التحليل. يرجى إعادة المحاولة والتأكد من وضوح الصور.'
+          : rawMsg;
       setAnalyzeError(msg);
     } finally {
       setIsAnalyzing(false);
@@ -342,22 +396,16 @@ export default function App() {
         }),
       });
 
-      if (!response.ok && response.status === 404 && window.location.hostname.includes('github.io')) {
-        throw new Error(
-          'GitHub Pages مستضاف كصفحة ثابتة (Frontend فقط). للإجابة عن الأسئلة بالذكاء الاصطناعي، يرجى تشغيل الخادم الخلفي أو استخدام الرابط الأصلي في AI Studio.',
-        );
-      }
-
-      const payload = (await response.json()) as {
+      const parsedRes = await safeParseApiResponse<{
         answer?: string;
         slideTitle?: string;
         slidePoints?: string[];
-        error?: string;
-      };
+      }>(response, 'السؤال');
 
-      if (!response.ok) {
-        throw new Error(payload.error || 'تعذر الحصول على إجابة. أعد المحاولة.');
+      if (parsedRes.error || !parsedRes.data) {
+        throw new Error(parsedRes.error || 'تعذر الحصول على إجابة. أعد المحاولة.');
       }
+      const payload = parsedRes.data;
 
       const assistantMsg: ChatMessage = {
         id: `ai_${Date.now()}`,
@@ -374,11 +422,15 @@ export default function App() {
         chatMessages: [...prev.chatMessages, assistantMsg],
       }));
     } catch (err) {
-      setAskError(
+      const rawMsg =
         err instanceof Error
           ? err.message
-          : 'حدث خطأ أثناء طرح السؤال. حاول مرة أخرى.',
-      );
+          : 'حدث خطأ أثناء طرح السؤال. حاول مرة أخرى.';
+      const msg =
+        rawMsg.toLowerCase().includes('not match') || rawMsg.toLowerCase().includes('syntaxerror')
+          ? 'تعذر قراءة الإجابة من خدمة الذكاء الاصطناعي. حاول مرة أخرى.'
+          : rawMsg;
+      setAskError(msg);
     } finally {
       setIsAsking(false);
     }
