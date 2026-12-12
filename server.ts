@@ -126,7 +126,7 @@ async function createServer() {
   const app = express();
   app.use(express.json({limit: '60mb'}));
 
-  app.post('/api/analyze-lesson', async (req: Request, res: Response) => {
+  app.post(['/api/analyze-lesson', '/lesson-ai-builder/api/analyze-lesson'], async (req: Request, res: Response) => {
     try {
       const imageParts = normalizeImageParts(req.body?.images);
       if (imageParts.length === 0) {
@@ -381,7 +381,7 @@ async function createServer() {
     }
   });
 
-  app.post('/api/ask-lesson', async (req: Request, res: Response) => {
+  app.post(['/api/ask-lesson', '/lesson-ai-builder/api/ask-lesson'], async (req: Request, res: Response) => {
     try {
       const question = typeof req.body?.question === 'string' ? req.body.question.trim() : '';
       if (!question) {
@@ -479,6 +479,11 @@ ${question}
     }
   });
 
+  // Redirect root to /lesson-ai-builder/
+  app.get('/', (_req: Request, res: Response) => {
+    res.redirect('/lesson-ai-builder/');
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     const {createServer: createViteServer} = await import('vite');
     const vite = await createViteServer({
@@ -488,6 +493,7 @@ ${question}
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
+    app.use('/lesson-ai-builder', express.static(distPath));
     app.use(express.static(distPath));
     app.get('*', (_req: Request, res: Response) => {
       res.sendFile(path.join(distPath, 'index.html'));

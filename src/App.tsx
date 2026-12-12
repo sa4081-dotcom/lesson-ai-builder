@@ -38,6 +38,12 @@ interface AnalyzeApiResponse {
   closingSummary: string;
 }
 
+function getApiUrl(endpoint: string): string {
+  const base = import.meta.env.BASE_URL || '/';
+  const cleanBase = base.endsWith('/') ? base.slice(0, -1) : base;
+  return `${cleanBase}${endpoint}`;
+}
+
 export default function App() {
   const [lesson, setLesson] = useState<LessonState>(INITIAL_LESSON_STATE);
   const [isHydrated, setIsHydrated] = useState(false);
@@ -110,7 +116,7 @@ export default function App() {
     setAnalyzeError(null);
 
     try {
-      const response = await fetch('/api/analyze-lesson', {
+      const response = await fetch(getApiUrl('/api/analyze-lesson'), {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
@@ -120,6 +126,12 @@ export default function App() {
           })),
         }),
       });
+
+      if (!response.ok && response.status === 404 && window.location.hostname.includes('github.io')) {
+        throw new Error(
+          'GitHub Pages مستضاف كصفحة ثابتة (Frontend فقط). للتحليل التلقائي بالذكاء الاصطناعي، يرجى تشغيل الخادم الخلفي أو استخدام الرابط الأصلي في AI Studio.',
+        );
+      }
 
       const payload = (await response.json()) as AnalyzeApiResponse & {error?: string};
       if (!response.ok) {
@@ -311,7 +323,7 @@ export default function App() {
     }));
 
     try {
-      const response = await fetch('/api/ask-lesson', {
+      const response = await fetch(getApiUrl('/api/ask-lesson'), {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
@@ -326,6 +338,12 @@ export default function App() {
           })),
         }),
       });
+
+      if (!response.ok && response.status === 404 && window.location.hostname.includes('github.io')) {
+        throw new Error(
+          'GitHub Pages مستضاف كصفحة ثابتة (Frontend فقط). للإجابة عن الأسئلة بالذكاء الاصطناعي، يرجى تشغيل الخادم الخلفي أو استخدام الرابط الأصلي في AI Studio.',
+        );
+      }
 
       const payload = (await response.json()) as {
         answer?: string;
