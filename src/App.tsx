@@ -586,6 +586,23 @@ export default function App() {
           />
         </div>
       </main>
+
+      <footer className="border-t border-slate-200 bg-white px-4 py-6 text-center sm:px-6">
+        <div className="mx-auto max-w-6xl space-y-1">
+          <p className="text-sm font-bold text-slate-800">تطوير الأستاذ سليمان المحمودي</p>
+          <p dir="ltr" className="text-xs font-semibold text-slate-600">
+            Developed by Teacher Suleiman Al-Mahmoudi
+          </p>
+          <p dir="ltr" className="pt-0.5 text-xs font-semibold">
+            <a
+              href="mailto:sa4081@gmail.com"
+              className="text-teal-700 underline underline-offset-4 hover:text-teal-900"
+            >
+              sa4081@gmail.com
+            </a>
+          </p>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -55,6 +55,56 @@ function addTopBar(
   });
 }
 
+function addDeveloperCredit(
+  slide: PptxGenJS.Slide,
+  colors: (typeof TEMPLATES)[TemplateId]['pptx'],
+  startY: number,
+) {
+  slide.addText('تطوير الأستاذ سليمان المحمودي', {
+    x: 1,
+    y: startY,
+    w: 8,
+    h: 0.28,
+    fontFace: 'Tajawal',
+    fontSize: 12,
+    bold: true,
+    color: colors.textMuted,
+    align: 'center',
+    valign: 'middle',
+    rtlMode: true,
+  });
+
+  slide.addText('Developed by Teacher Suleiman Al-Mahmoudi', {
+    x: 1,
+    y: startY + 0.26,
+    w: 8,
+    h: 0.26,
+    fontFace: 'Calibri',
+    fontSize: 11,
+    bold: true,
+    color: colors.textMuted,
+    align: 'center',
+    valign: 'middle',
+    rtlMode: false,
+  });
+
+  slide.addText('sa4081@gmail.com', {
+    x: 1,
+    y: startY + 0.5,
+    w: 8,
+    h: 0.26,
+    fontFace: 'Calibri',
+    fontSize: 11,
+    bold: true,
+    color: colors.primary,
+    underline: {style: 'sng'},
+    align: 'center',
+    valign: 'middle',
+    rtlMode: false,
+    hyperlink: {url: 'mailto:sa4081@gmail.com', tooltip: 'sa4081@gmail.com'},
+  });
+}
+
 export async function exportSlidesToPptx(
   slides: SlideData[],
   templateId: TemplateId,
@@ -113,9 +163,9 @@ export async function exportSlidesToPptx(
 
       slide.addText(s.title || 'درس اليوم', {
         x: 0.6,
-        y: 2.05,
+        y: 1.95,
         w: 8.8,
-        h: 2.4,
+        h: 2.05,
         fontFace: 'Cairo',
         fontSize: 42,
         bold: true,
@@ -124,6 +174,8 @@ export async function exportSlidesToPptx(
         valign: 'middle',
         rtlMode: true,
       });
+
+      addDeveloperCredit(slide, colors, 4.35);
     } else if (s.kind === 'objectives') {
       slide.addText(s.title || 'أهداف الدرس', {
         x: 0.6,
@@ -468,9 +520,9 @@ export async function exportSlidesToPptx(
           const col = bIdx % 2;
           const row = Math.floor(bIdx / 2);
           const cardW = 4.25;
-          const cardH = 1.65;
+          const cardH = 1.4;
           const cardX = col === 0 ? 5.15 : 0.6;
-          const cardY = 1.58 + row * 1.85;
+          const cardY = 1.42 + row * 1.56;
 
           slide.addShape(pptx.ShapeType.roundRect, {
             x: cardX,
@@ -484,7 +536,7 @@ export async function exportSlidesToPptx(
 
           slide.addShape(pptx.ShapeType.roundRect, {
             x: cardX + cardW - 0.72,
-            y: cardY + 0.18,
+            y: cardY + 0.14,
             w: 0.52,
             h: 0.52,
             rectRadius: 0.08,
@@ -494,7 +546,7 @@ export async function exportSlidesToPptx(
 
           slide.addText(`${bIdx + 1}`, {
             x: cardX + cardW - 0.72,
-            y: cardY + 0.18,
+            y: cardY + 0.14,
             w: 0.52,
             h: 0.52,
             fontFace: 'Cairo',
@@ -507,11 +559,11 @@ export async function exportSlidesToPptx(
 
           slide.addText(pt, {
             x: cardX + 0.2,
-            y: cardY + 0.76,
+            y: cardY + 0.68,
             w: cardW - 0.4,
-            h: 0.76,
+            h: 0.64,
             fontFace: 'Tajawal',
-            fontSize: 18,
+            fontSize: 17,
             bold: true,
             color: colors.textMain,
             align: 'right',
@@ -520,10 +572,10 @@ export async function exportSlidesToPptx(
           });
         });
       } else {
-        const availH = 3.5;
+        const availH = idx === totalSlides - 1 ? 2.9 : 3.5;
         const rowH = Math.min(0.8, availH / Math.max(bullets.length, 1) - 0.1);
         bullets.forEach((pt, bIdx) => {
-          const y = 1.55 + bIdx * (rowH + 0.12);
+          const y = 1.5 + bIdx * (rowH + 0.12);
           slide.addShape(pptx.ShapeType.roundRect, {
             x: 0.6,
             y,
@@ -548,6 +600,10 @@ export async function exportSlidesToPptx(
           });
         });
       }
+    }
+
+    if ((s.kind === 'summary' || idx === totalSlides - 1) && s.kind !== 'cover') {
+      addDeveloperCredit(slide, colors, 4.62);
     }
   });
 

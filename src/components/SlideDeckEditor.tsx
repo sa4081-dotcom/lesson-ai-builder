@@ -244,6 +244,24 @@ const SlideCanvas: React.FC<SlideCanvasProps> = ({
                 className="font-display text-4xl font-extrabold leading-tight sm:text-6xl"
                 style={{color: theme.textMain}}
               />
+
+              <div className="space-y-0.5 pt-3 text-center">
+                <p className="text-sm font-bold sm:text-base" style={{color: theme.textMuted}}>
+                  تطوير الأستاذ سليمان المحمودي
+                </p>
+                <p dir="ltr" className="text-xs font-semibold sm:text-sm" style={{color: theme.textMuted}}>
+                  Developed by Teacher Suleiman Al-Mahmoudi
+                </p>
+                <p dir="ltr" className="text-xs font-semibold sm:text-sm">
+                  <a
+                    href="mailto:sa4081@gmail.com"
+                    className="underline underline-offset-4 hover:opacity-80"
+                    style={{color: theme.primary}}
+                  >
+                    sa4081@gmail.com
+                  </a>
+                </p>
+              </div>
             </div>
           )}
 
@@ -531,6 +549,26 @@ const SlideCanvas: React.FC<SlideCanvasProps> = ({
                   إضافة نقطة
                 </button>
               )}
+            </div>
+          )}
+
+          {(slide.kind === 'summary' || slideIndex === totalSlides - 1) && slide.kind !== 'cover' && (
+            <div className="mt-5 space-y-0.5 text-center">
+              <p className="text-xs font-bold sm:text-sm" style={{color: theme.textMuted}}>
+                تطوير الأستاذ سليمان المحمودي
+              </p>
+              <p dir="ltr" className="text-[11px] font-semibold sm:text-xs" style={{color: theme.textMuted}}>
+                Developed by Teacher Suleiman Al-Mahmoudi
+              </p>
+              <p dir="ltr" className="text-[11px] font-semibold sm:text-xs">
+                <a
+                  href="mailto:sa4081@gmail.com"
+                  className="underline underline-offset-4 hover:opacity-80"
+                  style={{color: theme.primary}}
+                >
+                  sa4081@gmail.com
+                </a>
+              </p>
             </div>
           )}
 
