@@ -247,7 +247,37 @@ export function generatePresentationSlides(lesson: LessonState): SlideData[] {
     });
   });
 
-  // 10. خلاصة الدرس: 4 نقاط فقط بخط كبير
+  // 10. روابط ومقاطع من الإنترنت (اختياري - قبل الختام)
+  lesson.externalLinks.forEach((link, idx) => {
+    slides.push({
+      id: createSlideId('ext_link', idx + 1),
+      kind: 'external_link',
+      title: link.title.trim() || (link.youtubeId ? 'شاهد الفيديو' : 'رابط إضافي'),
+      bullets: [],
+      externalUrl: link.url,
+      youtubeId: link.youtubeId,
+      metaSubject,
+      metaGrade,
+    });
+  });
+
+  // 11. مقاطع فيديو من الجهاز (اختياري - بعد الروابط وقبل الختام)
+  lesson.localVideos.forEach((vid, idx) => {
+    slides.push({
+      id: createSlideId('local_vid', idx + 1),
+      kind: 'local_video',
+      title: vid.title.trim() || vid.name.replace(/\.mp4$/i, '') || `فيديو ${idx + 1}`,
+      bullets: [],
+      videoId: vid.id,
+      videoUrl: vid.objectUrl,
+      videoThumbnailUrl: vid.thumbnailDataUrl,
+      videoDuration: vid.durationLabel,
+      metaSubject,
+      metaGrade,
+    });
+  });
+
+  // 12. خلاصة الدرس: 4 نقاط فقط بخط كبير
   const cleanSummary = lesson.keyPoints
     .map((k) => k.trim())
     .filter((k) => k.length > 0)

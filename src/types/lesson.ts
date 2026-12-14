@@ -156,6 +156,26 @@ export interface UploadedImage {
   height: number;
 }
 
+export interface ExternalLinkItem {
+  id: string;
+  title: string;
+  url: string;
+  youtubeId?: string;
+}
+
+export interface UploadedVideo {
+  id: string;
+  name: string;
+  title: string;
+  mimeType: string;
+  sizeBytes: number;
+  durationSeconds: number;
+  durationLabel: string;
+  thumbnailDataUrl: string;
+  objectUrl: string;
+  blob?: Blob;
+}
+
 export interface StrategyRecommendation {
   name: StrategyOption;
   reason: string;
@@ -194,6 +214,8 @@ export type SlideKind =
   | 'question'
   | 'answer'
   | 'page'
+  | 'external_link'
+  | 'local_video'
   | 'summary'
   | 'custom';
 
@@ -247,10 +269,18 @@ export interface SlideData {
   imageId?: string;
   imageDataUrl?: string;
   imageAspect?: number;
+  externalUrl?: string;
+  youtubeId?: string;
+  videoId?: string;
+  videoUrl?: string;
+  videoThumbnailUrl?: string;
+  videoDuration?: string;
 }
 
 export interface LessonState {
   images: UploadedImage[];
+  externalLinks: ExternalLinkItem[];
+  localVideos: UploadedVideo[];
   lessonTitle: string;
   subject: SubjectOption;
   grade: GradeOption;
@@ -275,6 +305,8 @@ export interface LessonState {
 
 export const INITIAL_LESSON_STATE: LessonState = {
   images: [],
+  externalLinks: [],
+  localVideos: [],
   lessonTitle: '',
   subject: 'لغتي',
   grade: 'الرابع الابتدائي',

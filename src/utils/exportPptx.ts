@@ -1,5 +1,6 @@
 import PptxGenJS from 'pptxgenjs';
 import {TEMPLATES, type SlideData, type TemplateId} from '../types/lesson';
+import {fetchImageUrlAsDataUrl, getYouTubeThumbnailUrl} from './mediaUtils';
 
 function sanitizeFileName(name: string): string {
   const cleaned = name
@@ -124,6 +125,24 @@ export async function exportSlidesToPptx(
   pptx.author = 'مصمم الدروس';
 
   const totalSlides = slides.length;
+
+  // Pre-fetch YouTube thumbnails safely (never fail export if offline/blocked)
+  const ytThumbMap = new Map<string, string>();
+  const ytIds = Array.from(
+    new Set(
+      slides
+        .map((s) => (s.kind === 'external_link' ? s.youtubeId : undefined))
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+  await Promise.all(
+    ytIds.map(async (ytId) => {
+      const dataUrl = await fetchImageUrlAsDataUrl(getYouTubeThumbnailUrl(ytId));
+      if (dataUrl) {
+        ytThumbMap.set(ytId, dataUrl);
+      }
+    }),
+  );
 
   slides.forEach((s, idx) => {
     const slide = pptx.addSlide();
@@ -499,6 +518,200 @@ export async function exportSlidesToPptx(
           sizing: {type: 'contain', w: 4.18, h: 4.28},
         });
       }
+    } else if (s.kind === 'external_link') {
+      const linkUrl = (s.externalUrl || '').trim();
+      const ytThumb = s.youtubeId ? ytThumbMap.get(s.youtubeId) : undefined;
+
+      slide.addText(s.title || 'مصدر إضافي', {
+        x: 0.6,
+        y: 0.72,
+        w: 8.8,
+        h: 0.7,
+        fontFace: 'Cairo',
+        fontSize: 30,
+        bold: true,
+        color: colors.primary,
+        align: 'center',
+        valign: 'middle',
+        rtlMode: true,
+      });
+
+      if (s.youtubeId) {
+        slide.addShape(pptx.ShapeType.roundRect, {
+          x: 2.35,
+          y: 1.55,
+          w: 5.3,
+          h: 2.95,
+          rectRadius: 0.12,
+          fill: {color: colors.cardBg},
+          line: {color: colors.cardBorder, pt: 1.5},
+        });
+
+        if (ytThumb) {
+          try {
+            slide.addImage({
+              data: ytThumb,
+              x: 2.45,
+              y: 1.63,
+              w: 5.1,
+              h: 2.79,
+              sizing: {type: 'contain', w: 5.1, h: 2.79},
+              hyperlink: linkUrl ? {url: linkUrl, tooltip: s.title} : undefined,
+            });
+          } catch {
+            // Fallback silently if thumbnail embedding fails
+          }
+        } else {
+          slide.addText('▶  فيديو يوتيوب', {
+            x: 2.5,
+            y: 2.6,
+            w: 5,
+            h: 0.8,
+            fontFace: 'Cairo',
+            fontSize: 24,
+            bold: true,
+            color: colors.accent,
+            align: 'center',
+            valign: 'middle',
+            rtlMode: true,
+          });
+        }
+
+        if (linkUrl) {
+          slide.addText(linkUrl, {
+            x: 0.6,
+            y: 4.65,
+            w: 8.8,
+            h: 0.52,
+            fontFace: 'Calibri',
+            fontSize: 13,
+            bold: true,
+            color: colors.primary,
+            underline: {style: 'sng'},
+            align: 'center',
+            valign: 'middle',
+            rtlMode: false,
+            hyperlink: {url: linkUrl, tooltip: linkUrl},
+          });
+        }
+      } else {
+        slide.addShape(pptx.ShapeType.roundRect, {
+          x: 1.2,
+          y: 1.7,
+          w: 7.6,
+          h: 2.7,
+          rectRadius: 0.14,
+          fill: {color: colors.cardBg},
+          line: {color: colors.cardBorder, pt: 1.6},
+        });
+
+        if (linkUrl) {
+          slide.addShape(pptx.ShapeType.roundRect, {
+            x: 3.1,
+            y: 2.05,
+            w: 3.8,
+            h: 0.72,
+            rectRadius: 0.12,
+            fill: {color: colors.primary},
+            line: {color: colors.primary, pt: 0},
+            hyperlink: {url: linkUrl, tooltip: s.title},
+          });
+
+          slide.addText('اضغط هنا لفتح الرابط', {
+            x: 3.1,
+            y: 2.05,
+            w: 3.8,
+            h: 0.72,
+            fontFace: 'Cairo',
+            fontSize: 18,
+            bold: true,
+            color: colors.primaryText,
+            align: 'center',
+            valign: 'middle',
+            rtlMode: true,
+            hyperlink: {url: linkUrl, tooltip: s.title},
+          });
+
+          slide.addText(linkUrl, {
+            x: 1.4,
+            y: 3.05,
+            w: 7.2,
+            h: 0.9,
+            fontFace: 'Calibri',
+            fontSize: 14,
+            bold: true,
+            color: colors.primary,
+            underline: {style: 'sng'},
+            align: 'center',
+            valign: 'middle',
+            rtlMode: false,
+            hyperlink: {url: linkUrl, tooltip: linkUrl},
+          });
+        }
+      }
+    } else if (s.kind === 'local_video') {
+      slide.addText(s.title || 'مقطع فيديو', {
+        x: 0.6,
+        y: 0.72,
+        w: 8.8,
+        h: 0.7,
+        fontFace: 'Cairo',
+        fontSize: 30,
+        bold: true,
+        color: colors.primary,
+        align: 'center',
+        valign: 'middle',
+        rtlMode: true,
+      });
+
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: 2.1,
+        y: 1.55,
+        w: 5.8,
+        h: 2.95,
+        rectRadius: 0.12,
+        fill: {color: colors.cardBg},
+        line: {color: colors.cardBorder, pt: 1.5},
+      });
+
+      if (s.videoThumbnailUrl) {
+        try {
+          slide.addImage({
+            data: s.videoThumbnailUrl,
+            x: 2.22,
+            y: 1.65,
+            w: 5.56,
+            h: 2.75,
+            sizing: {type: 'contain', w: 5.56, h: 2.75},
+          });
+        } catch {
+          // Never stop export if video thumbnail fails
+        }
+      }
+
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: 2.1,
+        y: 4.65,
+        w: 5.8,
+        h: 0.56,
+        rectRadius: 0.1,
+        fill: {color: colors.accentSoft},
+        line: {color: colors.accent, pt: 1.2},
+      });
+
+      slide.addText('شغّل المقطع الأصلي من جهازك هنا', {
+        x: 2.2,
+        y: 4.65,
+        w: 5.6,
+        h: 0.56,
+        fontFace: 'Cairo',
+        fontSize: 16,
+        bold: true,
+        color: colors.textMain,
+        align: 'center',
+        valign: 'middle',
+        rtlMode: true,
+      });
     } else {
       // summary (4 short points in huge font) or custom
       slide.addText(s.title, {

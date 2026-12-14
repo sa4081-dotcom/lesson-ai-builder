@@ -15,6 +15,20 @@ function normalizeStoredState(raw: unknown): LessonState {
     return INITIAL_LESSON_STATE;
   }
   const saved = raw as Partial<LessonState>;
+  const normalizedVideos = Array.isArray(saved.localVideos)
+    ? saved.localVideos.map((v) => ({
+        ...v,
+        objectUrl:
+          v.blob instanceof Blob
+            ? URL.createObjectURL(v.blob)
+            : typeof v.objectUrl === 'string'
+              ? v.objectUrl
+              : '',
+      }))
+    : [];
+
+  const videoMap = new Map(normalizedVideos.map((v) => [v.id, v.objectUrl]));
+
   return {
     ...INITIAL_LESSON_STATE,
     ...saved,
@@ -28,6 +42,8 @@ function normalizeStoredState(raw: unknown): LessonState {
     closingSummary: typeof saved.closingSummary === 'string' ? saved.closingSummary : '',
     hasAnalyzed: Boolean(saved.hasAnalyzed),
     images: Array.isArray(saved.images) ? saved.images : [],
+    externalLinks: Array.isArray(saved.externalLinks) ? saved.externalLinks : [],
+    localVideos: normalizedVideos,
     objectives:
       Array.isArray(saved.objectives) && saved.objectives.length > 0
         ? saved.objectives
@@ -47,7 +63,13 @@ function normalizeStoredState(raw: unknown): LessonState {
     assessmentQuestions: Array.isArray(saved.assessmentQuestions)
       ? saved.assessmentQuestions
       : [],
-    slides: Array.isArray(saved.slides) ? saved.slides : [],
+    slides: Array.isArray(saved.slides)
+      ? saved.slides.map((s) =>
+          s.kind === 'local_video' && s.videoId && videoMap.has(s.videoId)
+            ? {...s, videoUrl: videoMap.get(s.videoId)}
+            : s,
+        )
+      : [],
     activeSlideIndex: typeof saved.activeSlideIndex === 'number' ? saved.activeSlideIndex : 0,
     chatMessages: Array.isArray(saved.chatMessages) ? saved.chatMessages : [],
   };
@@ -108,7 +130,11 @@ export async function saveLessonState(state: LessonState): Promise<void> {
     });
   } catch {
     try {
-      localStorage.setItem(FALLBACK_LS_KEY, JSON.stringify(state));
+      const lightweight: LessonState = {
+        ...state,
+        localVideos: state.localVideos.map(({blob: _blob, ...rest}) => rest),
+      };
+      localStorage.setItem(FALLBACK_LS_KEY, JSON.stringify(lightweight));
     } catch {
       // Ignore quota exceeded on fallback
     }

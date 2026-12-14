@@ -1,21 +1,29 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {AnimatePresence, motion} from 'motion/react';
 import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Copy,
   Download,
+  ExternalLink,
   Eye,
   FilePlus2,
   HelpCircle,
+  Link2,
   Loader2,
   Maximize2,
   Minimize2,
+  Pause,
+  Play,
   Plus,
   Sparkles,
   Target,
   Trash2,
+  Video,
 } from 'lucide-react';
 import {
   TEMPLATES,
@@ -23,6 +31,7 @@ import {
   type TemplateId,
   type TemplateTheme,
 } from '../types/lesson';
+import {getYouTubeEmbedUrl} from '../utils/mediaUtils';
 
 interface SlideDeckEditorProps {
   slides: SlideData[];
@@ -34,6 +43,7 @@ interface SlideDeckEditorProps {
   onAddSlide: () => void;
   onDuplicateSlide: () => void;
   onDeleteSlide: () => void;
+  onMoveSlide: (direction: 'forward' | 'backward') => void;
   onExportPptx: () => Promise<void>;
   isExporting: boolean;
   exportMessage: {type: 'success' | 'error'; text: string} | null;
@@ -146,6 +156,15 @@ const SlideCanvas: React.FC<SlideCanvasProps> = ({
   onChangeSlide,
   onRevealAnswer,
 }) => {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
+
+  useEffect(() => {
+    setIsVideoPlaying(false);
+    setCopiedUrl(false);
+  }, [slide.id]);
+
   const updateField = <K extends keyof SlideData>(key: K, val: SlideData[K]) => {
     onChangeSlide({...slide, [key]: val});
   };
@@ -162,6 +181,33 @@ const SlideCanvas: React.FC<SlideCanvasProps> = ({
 
   const removeBullet = (idx: number) => {
     onChangeSlide({...slide, bullets: slide.bullets.filter((_, i) => i !== idx)});
+  };
+
+  const handleTogglePlayVideo = () => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    if (vid.paused) {
+      void vid.play().catch(() => {});
+    } else {
+      vid.pause();
+    }
+  };
+
+  const handleFullscreenVideo = () => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    if (vid.requestFullscreen) {
+      void vid.requestFullscreen().catch(() => {});
+    }
+  };
+
+  const handleCopyExternalUrl = (url: string) => {
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(url).then(() => {
+        setCopiedUrl(true);
+        window.setTimeout(() => setCopiedUrl(false), 2000);
+      });
+    }
   };
 
   const canRevealNext =
@@ -491,6 +537,196 @@ const SlideCanvas: React.FC<SlideCanvasProps> = ({
             </div>
           )}
 
+          {/* 8b. EXTERNAL LINK / YOUTUBE SLIDE */}
+          {slide.kind === 'external_link' && (
+            <div className="my-auto flex flex-1 flex-col items-center justify-center gap-5 py-2 text-center">
+              <span
+                className="inline-flex items-center gap-2 rounded-2xl px-4 py-1.5 text-sm font-extrabold"
+                style={{backgroundColor: theme.accentSoft, color: theme.textMain}}
+              >
+                <Link2 className="h-4 w-4" style={{color: theme.accent}} />
+                {slide.youtubeId ? 'فيديو يوتيوب' : 'رابط تعليمي خارجي'}
+              </span>
+
+              <EditableField
+                value={slide.title}
+                onChange={(v) => updateField('title', v)}
+                readOnly={readOnly}
+                centered
+                ariaLabel="عنوان الرابط"
+                className="font-display text-3xl font-extrabold leading-snug sm:text-4xl"
+                style={{color: theme.textMain}}
+              />
+
+              {slide.youtubeId ? (
+                <div
+                  className="w-full max-w-2xl overflow-hidden rounded-2xl border-2 shadow-sm"
+                  style={{backgroundColor: theme.cardBg, borderColor: theme.cardBorder}}
+                >
+                  <div className="aspect-video w-full">
+                    <iframe
+                      src={getYouTubeEmbedUrl(slide.youtubeId)}
+                      title={slide.title}
+                      className="h-full w-full"
+                      allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                    />
+                  </div>
+                </div>
+              ) : (
+                slide.externalUrl && (
+                  <a
+                    href={slide.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[58px] items-center justify-center gap-3 rounded-2xl px-8 py-4 text-xl font-extrabold shadow-md transition-transform hover:scale-[1.03] active:scale-[0.98]"
+                    style={{backgroundColor: theme.primary, color: theme.primaryText}}
+                  >
+                    <ExternalLink className="h-6 w-6" />
+                    اضغط هنا لفتح الرابط
+                  </a>
+                )
+              )}
+
+              {slide.externalUrl && (
+                <div
+                  className="flex max-w-2xl flex-wrap items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs sm:text-sm"
+                  style={{backgroundColor: theme.cardBg, borderColor: theme.cardBorder}}
+                >
+                  <a
+                    href={slide.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    dir="ltr"
+                    className="break-all font-mono font-semibold underline underline-offset-4"
+                    style={{color: theme.primary}}
+                  >
+                    {slide.externalUrl}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyExternalUrl(slide.externalUrl || '')}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    {copiedUrl ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        تم النسخ
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        نسخ
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 8c. LOCAL MP4 VIDEO SLIDE (Never auto-plays) */}
+          {slide.kind === 'local_video' && (
+            <div className="my-auto flex flex-1 flex-col items-center justify-center gap-4 py-2 text-center">
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <span
+                  className="inline-flex items-center gap-2 rounded-2xl px-4 py-1.5 text-sm font-extrabold"
+                  style={{backgroundColor: theme.accentSoft, color: theme.textMain}}
+                >
+                  <Video className="h-4 w-4" style={{color: theme.accent}} />
+                  مقطع فيديو من الجهاز
+                </span>
+                {slide.videoDuration && (
+                  <span
+                    className="tabular-nums-ar rounded-2xl px-3.5 py-1.5 text-sm font-bold"
+                    style={{backgroundColor: theme.cardBg, color: theme.textMuted}}
+                  >
+                    {slide.videoDuration}
+                  </span>
+                )}
+              </div>
+
+              <EditableField
+                value={slide.title}
+                onChange={(v) => updateField('title', v)}
+                readOnly={readOnly}
+                centered
+                ariaLabel="عنوان الفيديو"
+                className="font-display text-3xl font-extrabold leading-snug sm:text-4xl"
+                style={{color: theme.textMain}}
+              />
+
+              {slide.videoUrl ? (
+                <div
+                  className="w-full max-w-2xl overflow-hidden rounded-2xl border-2 p-2 shadow-sm"
+                  style={{backgroundColor: theme.cardBg, borderColor: theme.cardBorder}}
+                >
+                  <video
+                    ref={videoRef}
+                    src={slide.videoUrl}
+                    poster={slide.videoThumbnailUrl}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    onPlay={() => setIsVideoPlaying(true)}
+                    onPause={() => setIsVideoPlaying(false)}
+                    onEnded={() => setIsVideoPlaying(false)}
+                    className="aspect-video max-h-[360px] w-full rounded-xl bg-slate-100"
+                  />
+                  <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleTogglePlayVideo}
+                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl px-5 py-2 text-sm font-bold transition-colors"
+                      style={{backgroundColor: theme.primary, color: theme.primaryText}}
+                    >
+                      {isVideoPlaying ? (
+                        <>
+                          <Pause className="h-4 w-4" />
+                          إيقاف مؤقت
+                        </>
+                      ) : (
+                        <>
+                          <Play className="h-4 w-4" />
+                          تشغيل الفيديو
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleFullscreenVideo}
+                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold"
+                      style={{
+                        backgroundColor: theme.cardBg,
+                        borderColor: theme.cardBorder,
+                        color: theme.textMain,
+                      }}
+                    >
+                      <Maximize2 className="h-4 w-4" />
+                      تكبير الشاشة
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  className="flex h-52 w-full max-w-xl flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-6"
+                  style={{backgroundColor: theme.cardBg, borderColor: theme.cardBorder}}
+                >
+                  {slide.videoThumbnailUrl && (
+                    <img
+                      src={slide.videoThumbnailUrl}
+                      alt={slide.title}
+                      className="max-h-28 rounded-lg object-contain"
+                    />
+                  )}
+                  <p className="text-sm font-bold" style={{color: theme.textMuted}}>
+                    أعد رفع مقطع الفيديو من قسم &quot;مقاطع فيديو من جهازي&quot; لتشغيله هنا
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* 10. SUMMARY SLIDE (4 big bold points) & CUSTOM SLIDE */}
           {(slide.kind === 'summary' || slide.kind === 'custom') && (
             <div className="my-auto space-y-5">
@@ -596,6 +832,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
   onAddSlide,
   onDuplicateSlide,
   onDeleteSlide,
+  onMoveSlide,
   onExportPptx,
   isExporting,
   exportMessage,
@@ -740,6 +977,28 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
 
           <button
             type="button"
+            onClick={() => onMoveSlide('forward')}
+            disabled={safeIndex === 0}
+            title="تقديم الشريحة في الترتيب"
+            className="inline-flex min-h-[42px] items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
+          >
+            <ArrowRight className="h-4 w-4 text-slate-600" />
+            تقديم
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onMoveSlide('backward')}
+            disabled={safeIndex >= slides.length - 1}
+            title="تأخير الشريحة في الترتيب"
+            className="inline-flex min-h-[42px] items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
+          >
+            تأخير
+            <ArrowLeft className="h-4 w-4 text-slate-600" />
+          </button>
+
+          <button
+            type="button"
             onClick={onDeleteSlide}
             disabled={slides.length <= 1}
             className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
@@ -814,9 +1073,15 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                 ? s.questionBadge || 'سؤال'
                 : s.kind === 'answer'
                   ? s.questionBadge || 'إجابة'
-                  : s.imageDataUrl
-                    ? 'صورة'
-                    : '';
+                  : s.kind === 'external_link'
+                    ? s.youtubeId
+                      ? 'يوتيوب'
+                      : 'رابط'
+                    : s.kind === 'local_video'
+                      ? 'فيديو'
+                      : s.imageDataUrl
+                        ? 'صورة'
+                        : '';
             return (
               <button
                 key={s.id}

@@ -274,6 +274,23 @@ export default function App() {
     });
   };
 
+  const handleMoveSlide = (direction: 'forward' | 'backward') => {
+    setLesson((prev) => {
+      if (prev.slides.length <= 1) return prev;
+      const idx = Math.min(prev.activeSlideIndex, prev.slides.length - 1);
+      const target = direction === 'forward' ? idx - 1 : idx + 1;
+      if (target < 0 || target >= prev.slides.length) return prev;
+      const nextSlides = [...prev.slides];
+      const [moved] = nextSlides.splice(idx, 1);
+      nextSlides.splice(target, 0, moved);
+      return {
+        ...prev,
+        slides: nextSlides,
+        activeSlideIndex: target,
+      };
+    });
+  };
+
   const handleAskQuestion = async (question: string) => {
     if (lesson.images.length === 0) {
       setAskError('ارفع صورة واحدة على الأقل للدرس حتى يقرأها الذكاء الاصطناعي ويجيبك.');
@@ -565,6 +582,7 @@ export default function App() {
             onAddSlide={handleAddSlide}
             onDuplicateSlide={handleDuplicateSlide}
             onDeleteSlide={handleDeleteSlide}
+            onMoveSlide={handleMoveSlide}
             onExportPptx={handleExportPptx}
             isExporting={isExporting}
             exportMessage={exportMessage}
