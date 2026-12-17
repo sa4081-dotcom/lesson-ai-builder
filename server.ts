@@ -4,6 +4,7 @@ import path from 'path';
 import {fileURLToPath} from 'url';
 import handleAnalyzeLesson from './api/analyze-lesson.ts';
 import handleAskLesson from './api/ask-lesson.ts';
+import handleGenerate from './api/generate.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -12,6 +13,7 @@ async function createServer() {
   const app = express();
   app.use(express.json({limit: '60mb'}));
 
+  app.all(['/api/generate', '/lesson-ai-builder/api/generate'], handleGenerate);
   app.all(['/api/analyze-lesson', '/lesson-ai-builder/api/analyze-lesson'], handleAnalyzeLesson);
   app.all(['/api/ask-lesson', '/lesson-ai-builder/api/ask-lesson'], handleAskLesson);
 

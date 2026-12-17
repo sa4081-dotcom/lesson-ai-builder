@@ -1,7 +1,9 @@
+// رابط خادم API على Vercel (عدّله هنا فقط إذا تغير رابط مشروع Vercel)
+export const API_URL = 'https://lesson-ai-builder-api.vercel.app/api/generate';
+
 import {useEffect, useRef, useState} from 'react';
 import {Download, RotateCcw} from 'lucide-react';
 import {AskLessonChat} from './components/AskLessonChat';
-import {GeminiKeyBar} from './components/GeminiKeyBar';
 import {ImageUploader} from './components/ImageUploader';
 import {LessonDetailsForm} from './components/LessonDetailsForm';
 import {PWAInstallButton} from './components/PWAInstallButton';
@@ -17,11 +19,11 @@ import {
 } from './types/lesson';
 import {exportSlidesToPptx} from './utils/exportPptx';
 import {
-  analyzeLessonWithBrowserGemini,
-  askLessonWithBrowserGemini,
-  loadSavedGeminiKey,
-  MISSING_KEY_MESSAGE,
-  saveGeminiKey,
+  analyzeLessonViaApi,
+  askLessonViaApi,
+  DAILY_LIMIT_ERROR,
+  hasReachedDailyLimit,
+  incrementDailyGenerationCount,
 } from './utils/geminiClient';
 import {generatePresentationSlides} from './utils/slideGenerator';
 import {loadLessonState, saveLessonState} from './utils/storage';
@@ -44,22 +46,11 @@ export default function App() {
     text: string;
   } | null>(null);
 
-  const [geminiKey, setGeminiKey] = useState<string>(() => loadSavedGeminiKey());
   const [confirmReset, setConfirmReset] = useState(false);
 
-  const keyInputRef = useRef<HTMLInputElement | null>(null);
   const detailsRef = useRef<HTMLDivElement | null>(null);
   const slidesRef = useRef<HTMLDivElement | null>(null);
   const chatRef = useRef<HTMLDivElement | null>(null);
-
-  const handleSaveGeminiKey = (nextKey: string) => {
-    const saved = saveGeminiKey(nextKey);
-    setGeminiKey(saved);
-    if (saved) {
-      setAnalyzeError((prev) => (prev === MISSING_KEY_MESSAGE ? null : prev));
-      setAskError((prev) => (prev === MISSING_KEY_MESSAGE ? null : prev));
-    }
-  };
 
   useEffect(() => {
     let active = true;
@@ -105,11 +96,8 @@ export default function App() {
       return;
     }
 
-    const activeKey = geminiKey.trim();
-    if (!activeKey) {
-      setAnalyzeError(MISSING_KEY_MESSAGE);
-      keyInputRef.current?.focus();
-      keyInputRef.current?.scrollIntoView({behavior: 'smooth', block: 'center'});
+    if (hasReachedDailyLimit()) {
+      setAnalyzeError(DAILY_LIMIT_ERROR);
       return;
     }
 
@@ -117,7 +105,8 @@ export default function App() {
     setAnalyzeError(null);
 
     try {
-      const payload = await analyzeLessonWithBrowserGemini(activeKey, lesson.images);
+      const payload = await analyzeLessonViaApi(API_URL, lesson.images);
+      incrementDailyGenerationCount();
 
       const nextObjectives = [...(payload.learningObjectives || [])];
       while (nextObjectives.length < 3) nextObjectives.push('');
@@ -159,7 +148,7 @@ export default function App() {
       const rawMsg =
         err instanceof Error
           ? err.message
-          : 'حدث خطأ أثناء الاتصال بخدمة Gemini. حاول مرة أخرى.';
+          : 'حدث خطأ أثناء الاتصال بخدمة التحليل. حاول مرة أخرى.';
       const msg =
         rawMsg.toLowerCase().includes('not match') || rawMsg.toLowerCase().includes('syntaxerror')
           ? 'تعذر قراءة الرد من خدمة التحليل. يرجى إعادة المحاولة والتأكد من وضوح الصور.'
@@ -297,14 +286,6 @@ export default function App() {
       return;
     }
 
-    const activeKey = geminiKey.trim();
-    if (!activeKey) {
-      setAskError(MISSING_KEY_MESSAGE);
-      keyInputRef.current?.focus();
-      keyInputRef.current?.scrollIntoView({behavior: 'smooth', block: 'center'});
-      return;
-    }
-
     setAskError(null);
     setIsAsking(true);
 
@@ -326,8 +307,8 @@ export default function App() {
     }));
 
     try {
-      const payload = await askLessonWithBrowserGemini({
-        apiKey: activeKey,
+      const payload = await askLessonViaApi({
+        apiUrl: API_URL,
         question,
         lessonTitle: lesson.lessonTitle,
         subject: lesson.subject,
@@ -540,13 +521,6 @@ export default function App() {
             )}
           </div>
         </div>
-
-        {/* Gemini API Key Bar (Saved Locally on Device Only) */}
-        <GeminiKeyBar
-          savedKey={geminiKey}
-          onSaveKey={handleSaveGeminiKey}
-          inputRef={keyInputRef}
-        />
 
         {/* 1. Image Upload & AI Analysis */}
         <div id="upload-section">
