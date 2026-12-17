@@ -1,5 +1,5 @@
 // رابط خادم API على Vercel (عدّله هنا فقط إذا تغير رابط مشروع Vercel)
-export const API_URL = 'https://lesson-ai-builder-api.vercel.app/api/generate';
+export const API_URL = 'https://lesson-ai-builder-jeir.vercel.app/api/generate';
 
 import {useEffect, useRef, useState} from 'react';
 import {Download, RotateCcw} from 'lucide-react';
